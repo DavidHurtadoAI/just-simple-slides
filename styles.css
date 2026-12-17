@@ -1,6 +1,6 @@
 /* All colors and fonts come from the current Obsidian theme. */
 .workspace-leaf-content > .view-content.jss-view { padding: 0; overflow: hidden; }
-.jss-app { height: 100%; display: flex; flex-direction: column; color: var(--text-normal); background: var(--background-primary); }
+.jss-app { box-sizing: border-box; height: 100%; padding-bottom: var(--jss-status-bar-space, 0px); display: flex; flex-direction: column; color: var(--text-normal); background: var(--background-primary); }
 .jss-toolbar { min-height: 56px; padding: 10px 16px; border-bottom: 1px solid var(--background-modifier-border); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; }
 .jss-identity, .jss-toolbar-actions { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .jss-identity { flex: 1; }

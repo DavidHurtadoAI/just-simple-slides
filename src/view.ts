@@ -396,6 +396,7 @@ export class SlidesView extends TextFileView {
     }, { capture: true });
     this.addAction(PLUGIN_ICON, 'Start presentation', () => { void this.present(); });
     this.loadEditor();
+    this.avoidStatusBar();
     this.applyPanelSizes();
     this.refresh(true);
   }
@@ -403,6 +404,7 @@ export class SlidesView extends TextFileView {
   onResize(): void {
     if (!this.root || this.closed) return;
     this.attachEditorDocument();
+    this.avoidStatusBar();
     if (this.sorter) this.fitViewports();
     else this.applyPanelSizes();
   }
@@ -624,7 +626,19 @@ export class SlidesView extends TextFileView {
     return divider;
   }
 
+  /** Obsidian's status bar floats over the bottom of the workspace. Keep our controls above it. */
+  private avoidStatusBar(): void {
+    const bar = this.root.ownerDocument.querySelector<HTMLElement>('.status-bar');
+    const app = this.root.getBoundingClientRect();
+    const rect = bar?.getBoundingClientRect();
+    const overlap = rect && rect.width && rect.height && rect.left < app.right && rect.right > app.left
+      && rect.top < app.bottom && rect.bottom > app.top ? Math.ceil(app.bottom - rect.top) : 0;
+    const value = `${Math.max(0, Math.min(overlap, 64))}px`;
+    if (this.root.style.getPropertyValue('--jss-status-bar-space') !== value) this.root.style.setProperty('--jss-status-bar-space', value);
+  }
+
   private applyPanelSizes(): void {
+    if (this.root && !this.closed) this.avoidStatusBar();
     if (!this.workspace || !this.main || !this.sourcePanel || this.sorter) return;
     const sidebar = sidebarBounds(this.workspace.clientWidth);
     const source = sourceBounds(this.main.clientHeight);
