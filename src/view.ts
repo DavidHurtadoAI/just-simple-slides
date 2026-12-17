@@ -316,7 +316,7 @@ export class SlidesView extends TextFileView {
     this.density = stageHeader.createSpan({ cls: 'jss-density', attr: { role: 'status' } });
     const revealButton = this.button(stageHeader, 'list-ordered', 'Reveal steps', () => this.revealMenu(revealButton), 'Reveal steps');
     revealButton.setAttribute('aria-haspopup', 'menu');
-    const headingButton = this.button(stageHeader, 'pencil', 'Edit title or subtitle', () => this.headingMenu(headingButton), 'Edit title or subtitle');
+    const headingButton = this.button(stageHeader, 'pencil', 'Edit title or subtitle', () => this.headingMenu(headingButton), 'Edit titles');
     headingButton.setAttribute('aria-haspopup', 'menu');
     this.stage = main.createDiv({ cls: 'jss-stage', attr: { tabindex: '0', role: 'region', 'aria-label': 'Slide preview' } });
     this.registerDomEvent(this.stage, 'pointerdown', event => {
