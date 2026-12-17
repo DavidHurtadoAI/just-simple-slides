@@ -109,7 +109,7 @@ try {
   await page.keyboard.press('Control+Shift+z'); await waitSource(expected);
   await select(1); input = await menuEdit('subtitle', false); await input.fill('Just a subtitle'); await page.keyboard.press('Enter');
   expected = expected.replace('---\n\n![[slides-demo.svg]]\n\n---', '---\n' + empty + '\n\n### Just a subtitle\n\n\n![[slides-demo.svg]]\n\n---'); await waitSource(expected);
-  check('an image-only slide can have a subtitle without inventing a title', await page.evaluate(() => !headerLeaf.view.surface.canvas.querySelector('.jss-title') && headerLeaf.view.surface.canvas.querySelector('.jss-subtitle')?.textContent === 'Just a subtitle' && !!headerLeaf.view.surface.canvas.querySelector('.jss-media img')));
+  check('an image-only slide can have a subtitle without inventing a title', await page.evaluate(() => !headerLeaf.view.surface.canvas.querySelector('.jss-title') && headerLeaf.view.surface.canvas.querySelector('.jss-subtitle')?.textContent === 'Just a subtitle' && !!headerLeaf.view.surface.canvas.querySelector('.jss-media-cell img')));
   await select(3); input = await open('title'); await input.fill('Edited legacy title'); await page.keyboard.press('Enter'); expected = expected.replace('###### Legacy title ###', '###### Edited legacy title ###'); await waitSource(expected);
   check('existing heading levels and closing markers are preserved', true);
   await select(4); input = await open('title'); await input.fill('Edited Setext title'); await page.keyboard.press('Enter'); expected = expected.replace('Setext title\n=====', 'Edited Setext title\n====='); await waitSource(expected);

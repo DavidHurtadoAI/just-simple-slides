@@ -137,8 +137,11 @@
 .jss-fit-content { position: absolute; top: 0; left: 0; transform-origin: top left; display: flow-root; overflow-wrap: anywhere; }
 .jss-slide.markdown-rendered .jss-slide-header .jss-title { font-family: var(--h1-font, var(--font-text)); font-size: 48px; font-weight: var(--h1-weight, 700); line-height: 1.12; letter-spacing: -0.025em; margin: 0; padding: 0; border: none; color: var(--h1-color, var(--text-normal)); }
 .jss-slide.markdown-rendered .jss-slide-header .jss-subtitle { font-family: var(--h2-font, var(--font-text)); font-size: 34px; font-weight: var(--h2-weight, 500); line-height: 1.25; margin: 0; padding: 0; border: none; color: var(--text-muted); }
-.jss-slide-body { display: flex; flex: 1; min-height: 0; min-width: 0; gap: 68px; align-items: stretch; }
-.jss-text-region { position: relative; min-width: 0; flex: 1 1 52%; overflow: hidden; }
+.jss-slide-body { display: grid; grid-template-columns: repeat(var(--jss-body-columns, 1), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); justify-content: center; flex: 1; min-height: 0; min-width: 0; gap: 40px 68px; }
+.jss-slide[data-layout="image"] .jss-slide-body { gap: 24px; }
+.jss-text-region { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+/* Briefly set while measuring how wide text is with no wrapped lines. */
+.jss-text-region > .jss-fit-content.jss-measure-line { width: max-content; }
 .jss-text { font-family: var(--font-text); line-height: 1.45; }
 .jss-slide.markdown-rendered .jss-text > :first-child { margin-top: 0; }
 .jss-slide.markdown-rendered .jss-text > :last-child { margin-bottom: 0; }
@@ -155,15 +158,14 @@
 .jss-slide.markdown-rendered .jss-text .callout-title { font-size: 1em; }
 .jss-slide.markdown-rendered .jss-text .callout-content { overflow: visible; }
 .jss-slide.markdown-rendered .jss-text .task-list-item-checkbox { width: 0.8em; height: 0.8em; }
-.jss-media { display: grid; grid-template-columns: repeat(var(--jss-media-columns, 1), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 24px; flex: 1 1 48%; min-width: 0; min-height: 0; }
 .jss-media-cell { display: flex; align-items: center; justify-content: center; min-height: 0; min-width: 0; overflow: hidden; }
 .jss-media-cell > :is(p,span,div,a) { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 0; min-width: 0; margin: 0; }
-.jss-slide.markdown-rendered .jss-media .jss-media-cell img { display: block; width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--radius-m); }
+.jss-slide.markdown-rendered .jss-media-cell img { display: block; width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--radius-m); }
 .jss-slide.markdown-rendered .jss-figure-cell > .callout { display: block; margin: 0; padding: 0; border: 0; box-shadow: none; background: transparent; }
 .jss-figure-cell .callout-title { padding: 0; margin-bottom: 0.6em; font-size: 0.95em; line-height: 1.2; }
 .jss-figure-cell .callout-icon { display: none; }
 .jss-figure-cell .callout-content p { margin: 0 0 0.55em; font-size: 0.77em; line-height: 1.3; }
-.jss-slide.markdown-rendered .jss-media .jss-figure-cell .callout-content img { height: auto; max-height: 470px; object-position: left top; }
+.jss-slide.markdown-rendered .jss-figure-cell .callout-content img { height: auto; max-height: 470px; object-position: left top; }
 .jss-slide.markdown-rendered .image-embed { padding: 0; background: transparent; }
 .jss-slide.markdown-rendered .jss-text img, .jss-slide.markdown-rendered .jss-text svg { max-width: 100%; height: auto; }
 /* Diagram sizes are logical slide pixels, independent of outer viewport scale. */

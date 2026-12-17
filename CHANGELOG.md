@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+**Text and images in your order.** A slide shows its text and images in the order of the note, so an image written first appears on the left. Two or three items sit in one row, four in a 2 × 2 grid, and more in three columns.
+
+**Sizes follow the text.** When text sits in a row with images, short text grows (up to 48 px, or 40 px under a title) and its column shrinks to fit it, so the images take the room it frees and there is no empty band in the middle. Long text keeps the usual layout.
+
+**The sorter stays put.** Hiding, adding, moving or deleting a slide in Slide sorter no longer scrolls the view back to the top: it stays where you were.
+
 ## 0.5.1
 
 **Right-click to switch views.** Right-click any free spot of the slide view to switch between Slide editor and Slide sorter. Thumbnails and section headers keep their own menus.

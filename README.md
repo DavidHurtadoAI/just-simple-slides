@@ -224,7 +224,9 @@ Some **Markdown** text.
 
 - A line containing `---` separates slides, outside fenced code or HTML comments. A standard YAML block at the start remains frontmatter.
 - The first top-level Markdown heading, at any level, becomes the title. The second becomes the subtitle. Later headings stay in the body. A heading is optional; removed slots retain their position so another heading is never promoted by deletion.
-- Text alone uses the available width. Standalone images alone appear large and centered. Text and standalone images share two columns. Multiple standalone images form a grid.
+- Text alone uses the available width. Standalone images alone appear large and centered.
+- Text and images keep the order of your note: write the image first and it appears on the left. Two or three items sit in one row; four form a 2 × 2 grid, and more use three columns.
+- Text in a row with images adapts to its length: short text grows and its column shrinks to fit, so the images take the room it frees and no empty band is left between them.
 - Local Obsidian image embeds and standard Markdown images use Obsidian's Markdown renderer. Inline images inside rich blocks stay in their original block.
 - Images preserve their complete aspect ratio. Text and long titles shrink to fit the fixed 16:9 slide. Dense content remains visible but can become small; the editor identifies dense slides.
 - Lists, tables, code, callouts, math, and other Markdown rendered by Obsidian remain content. Preview task checkboxes are read-only.
@@ -251,7 +253,7 @@ Pele is **optional and supplied by Obsidian**. Just Simple Slides does not insta
 
 Rendering uses local Obsidian resources and needs no CDN or Internet connection. The host's optional `window.pele` runtime is checked defensively because it is not declared in the public TypeScript API. If that integration point changes, the plugin falls back to native Markdown rendering. This does not change Obsidian's native editor or its own diagram renderer.
 
-With host Pele available, diagrams are visual resources. A title and diagram use the full visual region; text and diagrams share columns. Multiple visuals use a grid, with diagrams beside text taking the full width of the visual column to keep labels readable. Images keep their existing rendering. See [the mixed demo](demo/Pele%20diagrams.md) for a flow, sequence, XY chart, multiple diagrams, a literal code example, and a deliberate syntax error. The layout and interaction details below apply to this optional Pele renderer; the native fallback retains Obsidian's own behavior.
+With host Pele available, diagrams are visual resources. A title and diagram use the full visual region; text and diagrams share columns. Visuals follow the same order and row or grid rules as images. Images keep their existing rendering. See [the mixed demo](demo/Pele%20diagrams.md) for a flow, sequence, XY chart, multiple diagrams, a literal code example, and a deliberate syntax error. The layout and interaction details below apply to this optional Pele renderer; the native fallback retains Obsidian's own behavior.
 
 Diagram layout uses the slide's logical 1600 × 900 canvas. Thumbnails, floating windows, the editor and the player scale that same layout, preserving the author's direction. Labels use the theme's text font for both measurement and display; font loads and changes trigger measurement again. Colors follow the theme, with contrast-adjusted chart series. Explicit colors written inside a diagram stay the author's choice.
 

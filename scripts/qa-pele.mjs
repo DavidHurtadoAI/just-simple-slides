@@ -103,7 +103,7 @@ try {
   await page.waitForFunction(() => peleLeaf.view.surface.canvas?.querySelector('video')?.readyState >= 1);
   check('existing video embeds still load their metadata and controls', await page.evaluate(() => { const video = peleLeaf.view.surface.canvas.querySelector('video'); return video.videoWidth === 320 && video.controls; }));
   await select(2);
-  check('a title and diagram use the full visual width', await page.evaluate(() => peleLeaf.view.surface.canvas.querySelector('.jss-media').clientWidth > 1300));
+  check('a title and diagram use the full visual width', await page.evaluate(() => peleLeaf.view.surface.canvas.querySelector('.jss-media-cell').clientWidth > 1300));
   check('the renderer uses Obsidian’s own Pele instance', await page.evaluate(() => peleLeaf.view.surface.diagrams[0].engine === window.pele));
   const full = (await state()).viewBoxes;
   await page.evaluate(() => peleLeaf.view.setSorter(true));
@@ -214,7 +214,7 @@ try {
     check(`fresh native Pele ${type} rendering works offline`, (await state()).svg === 1 && (await state()).errors === 0);
   }
   await select(0);
-  await page.waitForFunction(() => { const image = peleLeaf.view.surface.canvas?.querySelector('.jss-media img'); return image?.complete && image.naturalWidth > 0; });
+  await page.waitForFunction(() => { const image = peleLeaf.view.surface.canvas?.querySelector('.jss-media-cell img'); return image?.complete && image.naturalWidth > 0; });
   check('existing local Markdown images still load offline', true);
   await select(8);
   await page.waitForFunction(() => peleLeaf.view.surface.canvas?.querySelector('video')?.readyState >= 1);
