@@ -6,6 +6,7 @@
 - In the slide preview, each block revealed by a step shows a small numbered badge (1, 2, 3...). Thumbnails, the player and PDF stay clean.
 - The title and subtitle pencil is now a labeled **Edit titles** button, like **Reveal steps**.
 - As in PowerPoint, every slide belongs to a section once there is one: starting the first section mid-deck adds a renamable default **Section 1** for the opening slides.
+- Right-click a slide, in the rail or in Slide sorter, for the toolbar's actions: add after, duplicate, start or rename a section, move up/down and delete.
 - Keep the bottom toolbar above Obsidian's floating status bar.
 - Moving, duplicating or deleting single slides keeps sections in place. A section is stored as one invisible `<!-- just-simple-slides:section Name -->` comment at the top of its first slide.
 

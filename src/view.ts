@@ -1030,6 +1030,23 @@ export class SlidesView extends TextFileView {
     return { element, start, end };
   }
 
+  /** The bottom toolbar's slide actions, on right-click. */
+  private slideMenu(index: number, event: MouseEvent): void {
+    if (!this.isFileLoaded()) return;
+    const count = this.deck.slides.length;
+    const starts = this.deck.slides[index]?.section !== undefined;
+    const menu = new Menu().setUseNativeMenu(false);
+    menu.addItem(item => item.setTitle('Add slide after').setIcon('plus').onClick(() => this.perform('add')));
+    menu.addItem(item => item.setTitle('Duplicate slide').setIcon('copy').onClick(() => this.perform('duplicate')));
+    menu.addItem(item => item.setTitle(starts ? 'Rename section' : 'Start a section at this slide').setIcon(starts ? 'pencil' : 'list-plus').onClick(() => this.editSection(index)));
+    menu.addSeparator();
+    if (index > 0) menu.addItem(item => item.setTitle('Move slide up').setIcon('arrow-up').onClick(() => this.perform('up')));
+    if (index < count - 1) menu.addItem(item => item.setTitle('Move slide down').setIcon('arrow-down').onClick(() => this.perform('down')));
+    menu.addSeparator();
+    menu.addItem(item => item.setTitle('Delete slide').setIcon('trash-2').setWarning(true).onClick(() => this.perform('delete')));
+    menu.showAtMouseEvent(event);
+  }
+
   private sectionMenu(section: number, at: HTMLElement | MouseEvent): void {
     if (!this.isFileLoaded()) return;
     const header = this.sectionHeaders[section];
@@ -1109,6 +1126,11 @@ export class SlidesView extends TextFileView {
       const caption = captionRow.createSpan({ text: slide.title });
       button.addEventListener('click', () => this.select(i));
       button.addEventListener('dblclick', () => { if (this.sorter) this.setSorter(false); });
+      button.addEventListener('contextmenu', event => {
+        event.preventDefault();
+        this.select(i);
+        this.slideMenu(i, event);
+      });
       button.addEventListener('dragstart', event => {
         if (!event.dataTransfer || this.deck.slides.length < 2) { event.preventDefault(); return; }
         event.stopPropagation();

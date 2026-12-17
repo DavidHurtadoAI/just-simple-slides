@@ -28,6 +28,8 @@ Use **Just Simple Slides: Create presentation** for a new file. New, duplicate, 
 
 In the normal slide editor, **Right / Down** selects the next slide and **Left / Up** selects the previous one. The preview receives keyboard focus when you open the slide view or return from the sorter. While editing notes, arrows move the text cursor as usual; click the slide preview to resume slide navigation. Area selectors and panel dividers keep their own arrow-key controls.
 
+Right-click a thumbnail, here or in Slide sorter, for the same actions as the bottom toolbar: add a slide after it, duplicate, start or rename a section, move up or down, and delete.
+
 Drag a thumbnail above or below another to reorder slides. An accent line marks the drop position, and the rail scrolls near its edges. The moved slide stays selected; the Markdown file updates automatically, including its private notes. A reorder is one undo step. Dropping outside the rail cancels the move.
 
 Drag the divider beside the thumbnails to change their width. Drag the divider above the lower editor to change its height. Double-click a divider to reset it, or focus it and use the arrow keys. Panel sizes and the selected private area are remembered.
