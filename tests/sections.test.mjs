@@ -1,0 +1,108 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { addSlide, deckSections, deleteSlide, markSection, moveSectionTo, moveSlide, moveSlideTo, parseDeck } from '../src/deck.ts';
+import { readSection, setSection } from '../src/sections.ts';
+
+const mark = name => `<!-- just-simple-slides:section ${name} -->`;
+const deckOf = (...slides) => slides.join('\n\n---\n\n') + '\n';
+const titles = source => parseDeck(source).slides.map(slide => slide.title);
+const groups = source => {
+  const deck = parseDeck(source);
+  return deckSections(deck).map(section => [section.name, deck.slides.slice(section.start, section.end).map(slide => slide.title)]);
+};
+
+test('reads, adds, renames and removes a section marker without touching the slide', () => {
+  const slide = '\n> [!slide] Notes\n> Hi\n\n## Title\n';
+  assert.equal(readSection(slide), undefined);
+  const marked = setSection(slide, 'Intro');
+  assert.equal(marked, `\n${mark('Intro')}\n\n> [!slide] Notes\n> Hi\n\n## Title\n`);
+  assert.equal(readSection(marked), 'Intro');
+  assert.equal(readSection(setSection(marked, 'Close')), 'Close');
+  assert.equal(setSection(marked, undefined), slide);
+  assert.equal(readSection(setSection('', '')), '');
+  assert.equal(readSection(setSection('# A', 'Bad --> name')), 'Bad - name');
+});
+
+test('the marker is not a title, and the slide still renders its own heading', () => {
+  const source = deckOf(`${mark('Intro')}\n\n## One`, '## Two', `${mark('Close')}\n\n## Three`);
+  assert.deepEqual(titles(source), ['One', 'Two', 'Three']);
+  assert.deepEqual(groups(source), [['Intro', ['One', 'Two']], ['Close', ['Three']]]);
+});
+
+test('slides before the first section belong to none', () => {
+  const source = deckOf('## Cover', `${mark('A')}\n\n## One`);
+  assert.deepEqual(groups(source), [['A', ['One']]]);
+});
+
+test('markSection creates a section at a slide and can remove it', () => {
+  const source = deckOf('## One', '## Two', '## Three');
+  const marked = markSection(source, parseDeck(source), 1, 'Middle');
+  assert.deepEqual(groups(marked), [['Middle', ['Two', 'Three']]]);
+  assert.equal(markSection(marked, parseDeck(marked), 1, undefined), source);
+});
+
+test('moving a section moves all its slides, notes included', () => {
+  const source = deckOf('## Cover', `${mark('A')}\n\n## A1\n\n> [!slide] Notes\n> a1`, '## A2', `${mark('B')}\n\n## B1`, `${mark('C')}\n\n## C1`, '## C2');
+  const deck = parseDeck(source);
+  const down = moveSectionTo(source, deck, 0, 2);
+  assert.deepEqual(titles(down.source), ['Cover', 'B1', 'A1', 'A2', 'C1', 'C2']);
+  assert.deepEqual(groups(down.source), [['B', ['B1']], ['A', ['A1', 'A2']], ['C', ['C1', 'C2']]]);
+  assert.equal(down.index, 2);
+  assert.match(parseDeck(down.source).slides[2].markdown, /> a1/);
+  const end = moveSectionTo(source, deck, 0, 3);
+  assert.deepEqual(groups(end.source), [['B', ['B1']], ['C', ['C1', 'C2']], ['A', ['A1', 'A2']]]);
+  const first = moveSectionTo(source, deck, 2, 0);
+  assert.deepEqual(titles(first.source), ['Cover', 'C1', 'C2', 'A1', 'A2', 'B1']);
+  assert.equal(moveSectionTo(source, deck, 1, 1).source, source);
+  assert.equal(moveSectionTo(source, deck, 1, 2).source, source);
+  // Moving there and back restores every byte.
+  const back = moveSectionTo(down.source, parseDeck(down.source), 1, 0);
+  assert.equal(back.source, source);
+});
+
+test('moving a slide keeps sections in place', () => {
+  const source = deckOf(`${mark('A')}\n\n## A1`, '## A2', '## A3', `${mark('B')}\n\n## B1`, '## B2');
+  // The first slide leaves; the next slide now starts section A.
+  const within = moveSlideTo(source, parseDeck(source), 0, 1);
+  assert.deepEqual(groups(within.source), [['A', ['A2', 'A1', 'A3']], ['B', ['B1', 'B2']]]);
+  // Dropped at the start of B (after its header) the slide joins B.
+  const intoB = moveSlideTo(source, parseDeck(source), 1, 2);
+  assert.deepEqual(groups(intoB.source), [['A', ['A1', 'A3']], ['B', ['A2', 'B1', 'B2']]]);
+  // Same position, above B's header: it ends section A.
+  const endOfA = moveSlideTo(source, parseDeck(source), 1, 2, true);
+  assert.deepEqual(groups(endOfA.source), [['A', ['A1', 'A3', 'A2']], ['B', ['B1', 'B2']]]);
+  // Arrow steps swap two neighbours; the other slide keeps its section.
+  const down = moveSlide(source, parseDeck(source), 2, 1);
+  assert.deepEqual(groups(down.source), [['A', ['A1', 'A2']], ['B', ['B1', 'A3', 'B2']]]);
+  const up = moveSlide(source, parseDeck(source), 3, -1);
+  assert.deepEqual(groups(up.source), [['A', ['A1', 'A2', 'B1', 'A3']], ['B', ['B2']]]);
+});
+
+test('a section emptied by a move disappears and is reported', () => {
+  const source = deckOf(`${mark('A')}\n\n## A1`, `${mark('B')}\n\n## B1`, '## B2');
+  const moved = moveSlideTo(source, parseDeck(source), 0, 2);
+  assert.equal(moved.removedSection, 'A');
+  assert.deepEqual(groups(moved.source), [['B', ['B1', 'B2', 'A1']]]);
+});
+
+test('moves without sections are unchanged byte for byte', () => {
+  const source = '# A\n---\n# B\n\n---\n\n# C';
+  assert.equal(moveSlideTo(source, parseDeck(source), 0, 2).source, '# B\n\n---\n\n# C\n---\n# A\n');
+});
+
+test('deleting or duplicating the first slide of a section keeps the section', () => {
+  const source = deckOf(`${mark('A')}\n\n## A1`, '## A2', `${mark('B')}\n\n## B1`);
+  const deleted = deleteSlide(source, parseDeck(source), 0);
+  assert.deepEqual(groups(deleted.source), [['A', ['A2']], ['B', ['B1']]]);
+  const duplicated = addSlide(source, parseDeck(source), 0, true);
+  assert.deepEqual(groups(duplicated.source), [['A', ['A1', 'A1', 'A2']], ['B', ['B1']]]);
+  const added = addSlide(source, parseDeck(source), 1);
+  assert.deepEqual(groups(added.source).map(([name, slides]) => [name, slides.length]), [['A', 3], ['B', 1]]);
+});
+
+test('CRLF files keep CRLF markers', () => {
+  const source = '## One\r\n\r\n---\r\n\r\n## Two\r\n';
+  const marked = markSection(source, parseDeck(source), 1, 'Two');
+  assert.ok(marked.includes(`${mark('Two')}\r\n\r\n## Two`));
+  assert.ok(!/[^\r]\n/.test(marked));
+});

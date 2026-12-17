@@ -4,7 +4,8 @@ import { drawSelection, EditorView, keymap, lineNumbers, placeholder } from '@co
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { search, searchKeymap } from '@codemirror/search';
 import type JustSimpleSlides from './main';
-import { addSlide, DeckHistory, deleteSlide, moveSlide, moveSlideTo, parseDeck, replaceSlide, slideAt, type Deck, type Snapshot } from './deck';
+import { addSlide, deckSections, DeckHistory, deleteSlide, markSection, moveSectionTo, moveSlide, moveSlideTo, parseDeck, replaceSlide, slideAt, type Deck, type Moved, type Snapshot } from './deck';
+import { SectionModal } from './section-modal';
 import { SlideSurface } from './surface';
 import { appendSlideNotes, readSlideAreas, updateSlideArea } from './details';
 import { clampSize, DEFAULT_LAYOUT, sidebarBounds, sourceBounds } from './layout';
@@ -18,6 +19,7 @@ import { pdfRuntime, saveUniquePdf, waitForDeckMedia } from './export-pdf';
 export const VIEW_TYPE = 'just-simple-slides';
 const activePdfExports = new WeakSet<App>();
 interface Thumbnail { button: HTMLButtonElement; caption: HTMLElement; surface: SlideSurface | null; markdown?: string; visible: boolean }
+interface SectionHeader { element: HTMLElement; start: number; end: number }
 interface HeadingDraft {
   owner: Component; form: HTMLElement; input: HTMLInputElement; status: HTMLElement;
   source: string; index: number; file: TFile; role: HeadingRole;
@@ -66,6 +68,10 @@ export class SlidesView extends TextFileView {
   private renderId = 0;
   private currentPreview = '';
   private draggedIndex: number | null = null;
+  private draggedSection: number | null = null;
+  private dropJoinPrevious = false;
+  private sectionHeaders: SectionHeader[] = [];
+  private sectionKey = '';
   private dragSource: string | null = null;
   private dropBoundary: number | null = null;
   private dragY: number | null = null;
@@ -220,7 +226,7 @@ export class SlidesView extends TextFileView {
     this.addButton = this.button(railHeader, 'plus', 'Add slide after selection', () => this.perform('add'));
     this.rail = sidebar.createDiv({ cls: 'jss-rail', attr: { role: 'listbox', 'aria-label': 'Slides', tabindex: '0' } });
     this.registerDomEvent(this.rail, 'dragover', event => {
-      if (this.draggedIndex === null || this.dragSource !== this.source) return;
+      if (!this.dragging || this.dragSource !== this.source) return;
       event.preventDefault();
       event.stopPropagation();
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
@@ -236,20 +242,23 @@ export class SlidesView extends TextFileView {
       this.stopDragScroll();
     });
     this.registerDomEvent(this.rail, 'drop', event => {
-      if (this.draggedIndex === null) return;
+      if (!this.dragging) return;
       event.preventDefault();
       event.stopPropagation();
       const from = this.draggedIndex;
+      const section = this.draggedSection;
       const valid = this.dragSource === this.source;
       this.showDropPosition(event.clientX, event.clientY);
       const boundary = this.dropBoundary;
+      const joinPrevious = this.dropJoinPrevious;
       this.clearDrag();
       if (!valid || boundary === null) return;
-      this.reorderSlide(from, boundary > from ? boundary - 1 : boundary);
+      if (section !== null) this.reorderSection(section, boundary);
+      else if (from !== null) this.reorderSlide(from, boundary > from ? boundary - 1 : boundary, joinPrevious);
     });
     for (const eventName of ['dragover', 'drop'] as const) {
       this.registerDomEvent(this.root, eventName, event => {
-        if (this.draggedIndex === null || this.rail.contains(event.target as Node)) return;
+        if (!this.dragging || this.rail.contains(event.target as Node)) return;
         event.preventDefault();
         event.stopPropagation();
         if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
@@ -259,6 +268,7 @@ export class SlidesView extends TextFileView {
       }, { capture: true });
     }
     this.registerDomEvent(this.rail, 'keydown', event => {
+      if ((event.target as HTMLElement).closest('.jss-section')) return;
       if (this.sorter && (event.key === 'Enter' || event.key === 'Escape')) {
         event.preventDefault();
         event.stopPropagation();
@@ -273,13 +283,14 @@ export class SlidesView extends TextFileView {
         const columns = this.sorter && ['ArrowDown', 'ArrowUp'].includes(event.key)
           ? thumbnailColumns(this.thumbnails.map(thumb => thumb.button.getBoundingClientRect())) : 1;
         const target = event.key === 'Home' ? 0 : event.key === 'End' ? this.deck.slides.length - 1 : this.index + (next ? columns : -columns);
-        if (event.ctrlKey || event.metaKey) this.reorderSlide(this.index, Math.max(0, Math.min(target, this.deck.slides.length - 1)));
+        if (event.ctrlKey || event.metaKey) this.reorderSlide(this.index, Math.max(0, Math.min(target, this.deck.slides.length - 1)), target > this.index);
         else this.select(target);
         this.thumbnails[this.index]?.button.focus();
       }
     });
     const railFooter = this.railFooter = sidebar.createDiv({ cls: 'jss-rail-footer' });
     this.button(railFooter, 'copy', 'Duplicate slide', () => this.perform('duplicate'));
+    this.button(railFooter, 'list-plus', 'Start a section at this slide', () => this.editSection(this.index));
     this.button(railFooter, 'arrow-up', 'Move slide up', () => this.perform('up'));
     this.button(railFooter, 'arrow-down', 'Move slide down', () => this.perform('down'));
     this.button(railFooter, 'trash-2', 'Delete slide (undo with Ctrl/Cmd+Z)', () => this.perform('delete'));
@@ -361,7 +372,7 @@ export class SlidesView extends TextFileView {
         this.focusPreview();
         return;
       }
-      if (event.key === 'Escape' && this.sorter && this.draggedIndex === null) {
+      if (event.key === 'Escape' && this.sorter && !this.dragging) {
         event.preventDefault();
         event.stopPropagation();
         this.setSorter(false);
@@ -707,10 +718,11 @@ export class SlidesView extends TextFileView {
 
   private perform(action: 'add' | 'duplicate' | 'delete' | 'up' | 'down'): void {
     if (!this.isFileLoaded()) return;
-    const next = action === 'add' || action === 'duplicate' ? addSlide(this.source, this.deck, this.index, action === 'duplicate')
+    const next: Moved = action === 'add' || action === 'duplicate' ? addSlide(this.source, this.deck, this.index, action === 'duplicate')
       : action === 'delete' ? deleteSlide(this.source, this.deck, this.index)
         : moveSlide(this.source, this.deck, this.index, action === 'up' ? -1 : 1);
     if (next.source === this.source) return;
+    this.noticeRemovedSection(next);
     this.closeHeadingDraft(false);
     this.history.record(this.snapshot());
     this.source = next.source;
@@ -756,10 +768,11 @@ export class SlidesView extends TextFileView {
     this.focusEditor();
   }
 
-  private reorderSlide(from: number, target: number): void {
+  private reorderSlide(from: number, target: number, joinPrevious = false): void {
     if (!this.isFileLoaded()) return;
-    const next = moveSlideTo(this.source, this.deck, from, target);
+    const next = moveSlideTo(this.source, this.deck, from, target, joinPrevious);
     if (next.source === this.source) return;
+    this.noticeRemovedSection(next);
     this.closeHeadingDraft(false);
     this.history.record(this.snapshot());
     this.source = next.source;
@@ -771,13 +784,45 @@ export class SlidesView extends TextFileView {
     this.focusThumbnail();
   }
 
+  private get dragging(): boolean { return this.draggedIndex !== null || this.draggedSection !== null; }
+
   private showDropPosition(x: number, y: number): void {
-    const boundary = thumbnailBoundary(this.thumbnails.map(thumb => thumb.button.getBoundingClientRect()), x, y, this.sorter);
-    if (boundary === this.dropBoundary) return;
+    let boundary = thumbnailBoundary(this.thumbnails.map(thumb => thumb.button.getBoundingClientRect()), x, y, this.sorter);
+    // A pointer over a section header targets that section's first slide.
+    const over = this.sectionHeaders.find(header => {
+      const rect = header.element.getBoundingClientRect();
+      return y >= rect.top && y <= rect.bottom;
+    });
+    if (over) boundary = over.start;
+    const header = this.sectionHeaders.find(header => header.start === boundary);
+    const headerRect = header?.element.getBoundingClientRect();
+    // Above a header's middle, a slide ends the previous section; below it, it starts this one.
+    const joinPrevious = !!headerRect && y < headerRect.top + headerRect.height / 2;
+    if (this.draggedSection !== null) {
+      // Sections land only between sections. Choose the nearest section boundary.
+      const starts = [...this.sectionHeaders.map(header => header.start), this.deck.slides.length];
+      let target = 0;
+      starts.forEach((start, index) => { if (Math.abs(start - boundary) < Math.abs(starts[target]! - boundary)) target = index; });
+      if (target === this.dropBoundary) return;
+      this.clearDropPosition();
+      this.dropBoundary = target;
+      if (target === this.draggedSection || target === this.draggedSection + 1) return;
+      if (target < this.sectionHeaders.length) this.sectionHeaders[target]!.element.addClass('jss-drop-before');
+      else this.thumbnails[this.thumbnails.length - 1]?.button.addClass('jss-drop-after');
+      return;
+    }
+    if (boundary === this.dropBoundary && joinPrevious === this.dropJoinPrevious) return;
     this.clearDropPosition();
     this.dropBoundary = boundary;
-    // Dropping immediately before/after the dragged slide leaves the order alone.
-    if (boundary === this.draggedIndex || boundary === (this.draggedIndex ?? -2) + 1) return;
+    this.dropJoinPrevious = joinPrevious;
+    // Dropping immediately before/after the dragged slide leaves the order alone,
+    // unless a section header sits there: then the slide changes section.
+    if (!header && (boundary === this.draggedIndex || boundary === (this.draggedIndex ?? -2) + 1)) return;
+    if (joinPrevious) {
+      if (boundary > 0) this.thumbnails[boundary - 1]?.button.addClass('jss-drop-after');
+      else header?.element.addClass('jss-drop-before');
+      return;
+    }
     const end = boundary === this.thumbnails.length;
     this.thumbnails[end ? boundary - 1 : boundary]?.button.addClass(end ? 'jss-drop-after' : 'jss-drop-before');
   }
@@ -785,6 +830,7 @@ export class SlidesView extends TextFileView {
   private clearDropPosition(): void {
     this.rail?.querySelectorAll('.jss-drop-before, .jss-drop-after').forEach(element => element.classList.remove('jss-drop-before', 'jss-drop-after'));
     this.dropBoundary = null;
+    this.dropJoinPrevious = false;
   }
 
   private scrollDuringDrag(): void {
@@ -793,7 +839,7 @@ export class SlidesView extends TextFileView {
     this.dragWindow = win;
     this.dragFrame = win.requestAnimationFrame(() => {
       this.dragFrame = 0;
-      if (this.draggedIndex === null || this.dragY === null || this.dragX === null) return;
+      if (!this.dragging || this.dragY === null || this.dragX === null) return;
       const rect = this.rail.getBoundingClientRect();
       const edge = Math.min(48, rect.height / 4);
       const distance = this.dragY < rect.top + edge ? this.dragY - rect.top - edge
@@ -818,8 +864,9 @@ export class SlidesView extends TextFileView {
   private clearDrag(): void {
     this.stopDragScroll();
     this.clearDropPosition();
-    if (this.draggedIndex !== null) this.thumbnails[this.draggedIndex]?.button.removeClass('jss-dragging');
+    this.rail?.querySelectorAll('.jss-dragging').forEach(element => element.classList.remove('jss-dragging'));
     this.draggedIndex = null;
+    this.draggedSection = null;
     this.dragSource = null;
   }
 
@@ -893,7 +940,8 @@ export class SlidesView extends TextFileView {
     this.counter.setText(`${this.index + 1} / ${this.deck.slides.length}`);
     this.sourceLabel.setText(`Slide ${this.index + 1}`);
     this.updateEditorTabs();
-    if (rebuild || this.thumbnails.length !== this.deck.slides.length) this.buildThumbnails();
+    const sectionKey = JSON.stringify(this.deck.slides.map(slide => slide.section ?? null));
+    if (rebuild || this.thumbnails.length !== this.deck.slides.length || sectionKey !== this.sectionKey) this.buildThumbnails();
     this.thumbnails.forEach((thumb, i) => {
       thumb.button.setAttribute('aria-selected', String(i === this.index));
       thumb.button.tabIndex = i === this.index ? 0 : -1;
@@ -911,6 +959,86 @@ export class SlidesView extends TextFileView {
     }
   }
 
+  private buildSectionHeader(section: number, name: string, start: number, end: number, count: number): SectionHeader {
+    const element = this.rail.createDiv({ cls: 'jss-section', attr: { draggable: count > 1 ? 'true' : 'false', title: count > 1 ? 'Drag to move the whole section' : '' } });
+    const label = element.createEl('button', { cls: 'jss-section-name', attr: { type: 'button', 'aria-label': `Section: ${name || 'Untitled section'}. Select its first slide` } });
+    label.createSpan({ text: name || 'Untitled section' });
+    label.createSpan({ cls: 'jss-section-count', text: String(end - start) });
+    label.addEventListener('click', () => this.select(start));
+    label.addEventListener('dblclick', event => { event.preventDefault(); this.editSection(start); });
+    const more = this.button(element, 'more-horizontal', 'Section options', () => this.sectionMenu(section, more));
+    element.addEventListener('contextmenu', event => { event.preventDefault(); this.sectionMenu(section, event); });
+    element.addEventListener('dragstart', event => {
+      if (!event.dataTransfer || count < 2) { event.preventDefault(); return; }
+      event.stopPropagation();
+      this.clearDrag();
+      this.history.breakGroup();
+      this.draggedSection = section;
+      this.dragSource = this.source;
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('application/x-just-simple-slides-section', String(section));
+      element.addClass('jss-dragging');
+      for (let i = start; i < end; i++) this.thumbnails[i]?.button.addClass('jss-dragging');
+    });
+    element.addEventListener('dragend', () => this.clearDrag());
+    return { element, start, end };
+  }
+
+  private sectionMenu(section: number, at: HTMLElement | MouseEvent): void {
+    if (!this.isFileLoaded()) return;
+    const header = this.sectionHeaders[section];
+    if (!header) return;
+    const menu = new Menu().setUseNativeMenu(false);
+    menu.addItem(item => item.setTitle('Rename section').setIcon('pencil').onClick(() => this.editSection(header.start)));
+    if (section > 0) menu.addItem(item => item.setTitle('Move section up').setIcon('arrow-up').onClick(() => this.reorderSection(section, section - 1)));
+    if (section < this.sectionHeaders.length - 1) menu.addItem(item => item.setTitle('Move section down').setIcon('arrow-down').onClick(() => this.reorderSection(section, section + 2)));
+    menu.addItem(item => item.setTitle('Remove section (keep slides)').setIcon('list-x').onClick(() => this.setSection(header.start, undefined)));
+    if (at instanceof MouseEvent) menu.showAtMouseEvent(at);
+    else {
+      const rect = at.getBoundingClientRect();
+      menu.showAtPosition({ x: rect.left, y: rect.bottom }, at.ownerDocument);
+    }
+  }
+
+  /** Name a new section starting at this slide, or rename the one that starts there. */
+  private editSection(index: number): void {
+    const slide = this.deck.slides[index];
+    if (!this.isFileLoaded() || !slide) return;
+    const existing = slide.section !== undefined;
+    new SectionModal(this.app, this.contentEl.ownerDocument, existing ? 'Rename section' : 'New section',
+      existing ? 'Rename' : 'Create section', slide.section ?? '', name => this.setSection(index, name)).open();
+  }
+
+  private setSection(index: number, name: string | undefined): void {
+    if (!this.isFileLoaded()) return;
+    const source = markSection(this.source, this.deck, index, name);
+    if (source === this.source) return;
+    this.applyStructureChange(source, index);
+  }
+
+  private reorderSection(section: number, before: number): void {
+    if (!this.isFileLoaded()) return;
+    const next = moveSectionTo(this.source, this.deck, section, before);
+    if (next.source === this.source) return;
+    this.applyStructureChange(next.source, next.index);
+  }
+
+  private applyStructureChange(source: string, index: number): void {
+    this.closeHeadingDraft(false);
+    this.history.record(this.snapshot());
+    this.source = source;
+    this.deck = parseDeck(source);
+    this.index = Math.min(index, this.deck.slides.length - 1);
+    this.loadEditor();
+    this.commitChange();
+    this.refresh(true);
+    this.focusThumbnail();
+  }
+
+  private noticeRemovedSection(moved: Moved): void {
+    if (moved.removedSection !== undefined) new Notice(`Section “${moved.removedSection || 'Untitled section'}” had no slides left and was removed. Undo with Ctrl/Cmd+Z.`);
+  }
+
   private buildThumbnails(): void {
     const focused = this.rail.contains(this.contentEl.ownerDocument.activeElement);
     this.clearDrag();
@@ -918,7 +1046,12 @@ export class SlidesView extends TextFileView {
     if (this.thumbOwner) this.removeChild(this.thumbOwner);
     this.thumbOwner = this.addChild(new Component());
     this.rail.empty();
+    this.sectionKey = JSON.stringify(this.deck.slides.map(slide => slide.section ?? null));
+    const sections = deckSections(this.deck);
+    this.sectionHeaders = [];
     this.thumbnails = this.deck.slides.map((slide, i) => {
+      const section = sections.findIndex(section => section.start === i);
+      if (section >= 0) this.sectionHeaders.push(this.buildSectionHeader(section, sections[section]!.name, i, sections[section]!.end, sections.length));
       const button = this.rail.createEl('button', { cls: 'jss-thumbnail', attr: { role: 'option', type: 'button', draggable: 'true', title: 'Drag to reorder', 'aria-selected': String(i === this.index) } });
       button.dataset.index = String(i);
       const frame = button.createDiv({ cls: 'jss-thumb-frame', attr: { 'aria-hidden': 'true' } });

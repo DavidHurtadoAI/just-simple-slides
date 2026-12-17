@@ -34,6 +34,15 @@
 .jss-thumbnail.jss-drop-before::before, .jss-thumbnail.jss-drop-after::after { content: ''; position: absolute; left: 0; right: 0; height: 3px; border-radius: 2px; background: var(--interactive-accent); pointer-events: none; }
 .jss-thumbnail.jss-drop-before::before { top: -8px; }
 .jss-thumbnail.jss-drop-after::after { bottom: -8px; }
+.jss-section { position: relative; display: flex; align-items: center; gap: 2px; margin: 4px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--background-modifier-border); }
+.jss-section[draggable="true"] { cursor: grab; user-select: none; }
+.jss-section.jss-dragging { opacity: 0.45; cursor: grabbing; }
+.jss-app .jss-section-name { display: flex; flex: 1; min-width: 0; align-items: baseline; gap: 6px; height: auto; padding: 4px 2px; background: transparent; box-shadow: none; color: var(--text-normal); font-size: var(--font-ui-smaller); font-weight: var(--font-semibold); text-align: left; cursor: inherit; }
+.jss-app .jss-section-name:hover { color: var(--text-accent); }
+.jss-section-name > span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.jss-section-count { color: var(--text-faint); font-weight: var(--font-normal); font-variant-numeric: tabular-nums; }
+.jss-app .jss-section .jss-icon-button { width: 26px; height: 26px; padding: 4px; }
+.jss-section.jss-drop-before::before { content: ''; position: absolute; left: 0; right: 0; top: -6px; height: 3px; border-radius: 2px; background: var(--interactive-accent); pointer-events: none; }
 .jss-thumb-frame { width: 100%; aspect-ratio: 16 / 9; position: relative; overflow: hidden; background: var(--background-primary); border: 1px solid var(--background-modifier-border); border-radius: 3px; pointer-events: none; }
 .jss-thumb-caption { display: flex; gap: 7px; margin: 7px 2px 2px; font-size: 11px; line-height: 1.4; }
 .jss-thumb-caption > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -85,6 +94,7 @@
 .jss-sorter .jss-sorter-hint { display: block; font-weight: var(--font-normal); }
 .jss-sorter .jss-rail { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--jss-sorter-size, 220px)), 1fr)); gap: 14px; align-content: start; padding: 8px 24px 24px; }
 .jss-app.jss-sorter .jss-thumbnail { margin: 0; min-width: 0; }
+.jss-sorter .jss-section { grid-column: 1 / -1; margin: 10px 0 0; }
 .jss-sorter .jss-thumb-caption { font-size: var(--font-ui-smaller); margin-top: 9px; }
 .jss-sorter .jss-thumb-number { display: inline; }
 .jss-sorter .jss-rail-footer { align-items: center; justify-content: flex-start; gap: 8px; padding: 10px 24px; }

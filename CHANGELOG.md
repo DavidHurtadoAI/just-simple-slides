@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add sections. Start one at the selected slide, rename it, remove it, and drag its header to move the whole section with all its slides and private notes. Works in the thumbnail rail and in Slide sorter, with undo.
+- Moving, duplicating or deleting single slides keeps sections in place. A section is stored as one invisible `<!-- just-simple-slides:section Name -->` comment at the top of its first slide.
+
 ## 0.2.11
 
 - Export the current slide deck to a PDF in desktop Obsidian, with one 16:9 page per slide and the current theme, local images and diagrams. Private slide notes stay outside the PDF.

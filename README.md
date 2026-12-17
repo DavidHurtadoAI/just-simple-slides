@@ -46,6 +46,25 @@ Use **Left/Right** to select adjacent slides, **Up/Down** to move by a visible g
 
 ![Slide sorter with a responsive grid, selected slide, and thumbnail size control](assets/sorter.png)
 
+## Sections
+
+Group slides into sections, like PowerPoint, to see and move the story in larger pieces.
+
+- Select a slide and click **Start a section at this slide** (the list icon in the bottom toolbar). Name it and confirm. That slide and the ones after it, up to the next section, belong to the section.
+- A header with the name and slide count appears above the section, in the thumbnail rail and in Slide sorter. Click it to select the first slide; double-click to rename.
+- **Drag the header** to move the whole section, with every slide, image and private note. The accent line shows where it will land. The header menu (**⋯** or right-click) also offers **Rename**, **Move section up/down** and **Remove section**, which keeps the slides.
+- Drag a single slide into another section. Dropped just above a header, it ends the previous section; just below, it starts that section. A section left with no slides disappears, with a notice. **Ctrl/Cmd+Z** undoes any of these steps.
+
+Slides before the first section belong to none and always stay at the start. In Markdown, a section is one invisible HTML comment at the top of its first slide:
+
+```md
+<!-- just-simple-slides:section Introduction -->
+
+## First slide of the section
+```
+
+Other Markdown tools ignore the comment, so the note still reads normally.
+
 ## Edit titles and subtitles
 
 Small heading changes stay in **Slide editor**. Double-click the title or subtitle in the preview, or click the small pencil beside **Slide preview**. Its two-item menu offers **Edit title / Edit subtitle**, or **Add** when that heading is absent. Only one single-line field opens at a time.
