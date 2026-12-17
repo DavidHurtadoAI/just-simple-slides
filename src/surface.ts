@@ -492,10 +492,10 @@ export class SlideSurface extends Component {
       // Above the usual 34 px, text only grows while none of its lines has to wrap.
       const unwrapped = (): boolean => {
         if (!shrinks[i]) return false;
-        inner.style.setProperty('max-width', 'none');
-        inner.style.setProperty('width', 'max-content');
+        inner.style.removeProperty('max-width');
+        inner.addClass('jss-measure-line');
         const fits = inner.offsetWidth <= maxText;
-        inner.style.removeProperty('width');
+        inner.removeClass('jss-measure-line');
         inner.style.maxWidth = `${maxText}px`;
         return fits;
       };

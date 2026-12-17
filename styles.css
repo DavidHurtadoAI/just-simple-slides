@@ -140,6 +140,8 @@
 .jss-slide-body { display: grid; grid-template-columns: repeat(var(--jss-body-columns, 1), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); justify-content: center; flex: 1; min-height: 0; min-width: 0; gap: 40px 68px; }
 .jss-slide[data-layout="image"] .jss-slide-body { gap: 24px; }
 .jss-text-region { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+/* Briefly set while measuring how wide text is with no wrapped lines. */
+.jss-text-region > .jss-fit-content.jss-measure-line { width: max-content; }
 .jss-text { font-family: var(--font-text); line-height: 1.45; }
 .jss-slide.markdown-rendered .jss-text > :first-child { margin-top: 0; }
 .jss-slide.markdown-rendered .jss-text > :last-child { margin-bottom: 0; }
