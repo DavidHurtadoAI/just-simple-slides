@@ -1,5 +1,6 @@
 import { addSlide, deckSections, deleteSlide, markSection, moveSectionTo, moveSlideTo, parseDeck, proposeSectionName, replaceSlide, type Deck } from './deck.ts';
 import { revealBlocks, toggleHighlight, toggleRevealStep } from './reveal.ts';
+import { setHidden } from './sections.ts';
 import { changeHeading, headingValue } from './slide-headings.ts';
 
 /**
@@ -20,6 +21,7 @@ export const CLI_EDITS: CliEdit[] = [
   { action: 'duplicate', description: 'Duplicate a slide', flags: { slide: slideFlag() } },
   { action: 'delete', description: 'Delete a slide', flags: { slide: slideFlag() } },
   { action: 'move', description: 'Move a slide to a new position', flags: { slide: slideFlag(), to: { value: '<n>', description: 'New position, from 1', required: true } } },
+  { action: 'hide', description: 'Hide a slide while presenting and in the PDF, or show it again', flags: { slide: slideFlag(), show: { description: 'Show the slide again' } } },
   { action: 'title', description: 'Set or remove the title of a slide', flags: { slide: slideFlag(), text: { value: '<text>', description: 'New title' }, remove: { description: 'Remove the title' } } },
   { action: 'subtitle', description: 'Set or remove the subtitle of a slide', flags: { slide: slideFlag(), text: { value: '<text>', description: 'New subtitle' }, remove: { description: 'Remove the subtitle' } } },
   { action: 'sections', description: 'List the sections', flags: {} },
@@ -59,7 +61,7 @@ export function listSlides(deck: Deck): string {
     const section = sections.find(s => i >= s.start && i < s.end);
     const head = section?.start === i ? `[${section.name || 'Untitled section'}]\n` : '';
     const steps = stepCount(slide.markdown);
-    return `${head}${i + 1}. ${slide.title || '(no title)'}${steps ? ` (${steps} reveal step${steps === 1 ? '' : 's'})` : ''}`;
+    return `${head}${i + 1}. ${slide.title || '(no title)'}${slide.hidden ? ' (hidden)' : ''}${steps ? ` (${steps} reveal step${steps === 1 ? '' : 's'})` : ''}`;
   }).join('\n');
 }
 
@@ -100,6 +102,13 @@ export function runCliEdit(action: string, source: string, params: CliParams): C
       const next = moveSlideTo(source, deck, index, target);
       const removed = next.removedSection === undefined ? '' : ` Section "${next.removedSection}" had no slides left and was removed.`;
       return { source: next.source, slide: next.index + 1, output: `Moved slide ${index + 1} to position ${target + 1}.${removed}` };
+    }
+    case 'hide': {
+      const index = number(params, 'slide', count);
+      const slide = deck.slides[index]!;
+      const hidden = params.show === undefined;
+      return { source: replaceSlide(source, slide, setHidden(slide.markdown, hidden, deck.eol)), slide: index + 1,
+        output: `Slide ${index + 1} is ${hidden ? 'hidden while presenting' : 'shown again'}.` };
     }
     case 'title':
     case 'subtitle': {

@@ -292,17 +292,23 @@ Local images and diagrams must finish rendering before export. If a resource fai
 
 ## Presenting
 
-**Right / Down / Space / Enter / Page Down** advances. **Left / Up / Backspace / Page Up** goes back. **Home / End** jumps to the first/last slide. Click an empty part of the slide to advance. Navigation and exit buttons remain available below the slide. The player attempts native fullscreen and falls back to an app-filling overlay when the WebView does not support it.
+**Right / Down / Space / Enter / Page Down** advances. **Left / Up / Backspace / Page Up** goes back. **Home / End** jumps to the first/last slide. Click an empty part of the slide to advance. Navigation and exit buttons remain available below the slide.
+
+**Esc twice to end.** A single Esc never ends your talk by accident: it shows a small hint in the lower-right corner, and a second Esc within two seconds ends the presentation. If an image is zoomed in, Esc first puts it back. On desktop the Obsidian window goes fullscreen; on mobile the player uses native fullscreen when available, or fills the app.
 
 Slides use a **0.70-second Fade**: the next slide dissolves over the previous one, keeping your Obsidian theme throughout. This is the only transition and has no settings. The first slide appears immediately; the system's reduced-motion preference disables the fade.
 
 Slides with [reveal steps](#reveal-one-idea-at-a-time) show one group per advance before moving on.
 
-A row of quiet **progress marks** along the bottom shows the whole deck: one small gray mark per slide, with a wider gap between sections. Slides you have passed are a little darker, and the current one uses your theme's accent color, so you can see at a glance where you are and how much is left without it drawing attention.
+A row of quiet **progress marks** along the bottom shows the whole deck: one small gray mark per slide, and a slightly taller divider where each section begins, so you see your progress in the context of the sections. Slides you have passed are a little darker, and the current one uses your theme's accent color, so you can see at a glance where you are and how much is left without it drawing attention.
+
+## Hide a slide
+
+Keep a slide in the note without showing it: a backup slide for questions, an alternative version, or something for another audience. Right-click it and choose **Hide slide**, or use the eye button under the slides. A hidden slide stays in the editor, dimmed and marked with a crossed-out eye, and is skipped while presenting and in the PDF. **Show slide** brings it back. A hidden slide is one invisible `<!-- just-simple-slides:hidden -->` comment.
 
 ## Commands and Obsidian CLI
 
-Every button and menu has a command, so you can use the command palette or assign hotkeys: add, duplicate, delete and move slides, go to the next, previous, first or last slide, start, remove or move sections, edit the title or subtitle, reveal steps, highlight, create slide notes, Slide sorter, Edit source, Normalize headings and Export. They act on the selected slide of the open presentation.
+Every button and menu has a command, so you can use the command palette or assign hotkeys: add, duplicate, delete and move slides, go to the next, previous, first or last slide, start, remove or move sections, edit the title or subtitle, reveal steps, highlight, hide or show a slide, create slide notes, Slide sorter, Edit source, Normalize headings and Export. They act on the selected slide of the open presentation.
 
 With the [Obsidian CLI](https://help.obsidian.md/cli) (Obsidian 1.12.2 or later) you can also edit a presentation without opening it. These commands change the Markdown note directly, the same way the buttons do. Slides and sections are numbered from 1. Pass `file=<name>` or `path=<path>`; without them the active note is used.
 
@@ -322,6 +328,7 @@ obsidian just-simple-slides:present file="My talk" slide=1
 | `:add` `after=<n>` `title=<text>` | Add a slide (default: at the end) |
 | `:duplicate`, `:delete` `slide=<n>` | Duplicate or delete a slide |
 | `:move` `slide=<n>` `to=<n>` | Move a slide to a new position |
+| `:hide` `slide=<n>` (add `show` to undo) | Hide a slide while presenting and in the PDF |
 | `:title`, `:subtitle` `slide=<n>` `text=<text>` or `remove` | Set or remove a title or subtitle |
 | `:sections` | List the sections |
 | `:section` `slide=<n>` `name=<name>` | Start a section at a slide, or rename it |

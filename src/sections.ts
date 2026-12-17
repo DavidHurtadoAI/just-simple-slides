@@ -43,3 +43,27 @@ export function listSections(names: readonly (string | undefined)[]): Section[] 
   });
   return sections;
 }
+
+/**
+ * A hidden slide stays in the note and the editor, but is skipped while
+ * presenting and in the PDF. Marker, after the section marker if there is one:
+ *   <!-- just-simple-slides:hidden -->
+ */
+const HIDDEN = /^[ \t]*<!--[ \t]*just-simple-slides:hidden[ \t]*-->[ \t]*(?:\r\n|\n|\r|$)(?:[ \t]*(?:\r\n|\n|\r))*/;
+
+function hiddenAt(markdown: string): { at: number; marker: RegExpMatchArray | null } {
+  let at = markdown.match(LEADING_BLANKS)![0].length;
+  const section = markdown.slice(at).match(MARKER);
+  if (section) at += section[0].length;
+  return { at, marker: markdown.slice(at).match(HIDDEN) };
+}
+
+export function readHidden(markdown: string): boolean { return !!hiddenAt(markdown).marker; }
+
+export function setHidden(markdown: string, hidden: boolean, eol = '\n'): string {
+  const { at, marker } = hiddenAt(markdown);
+  if (!!marker === hidden) return markdown;
+  if (marker) return markdown.slice(0, at) + markdown.slice(at + marker[0].length);
+  const rest = markdown.slice(at);
+  return markdown.slice(0, at) + '<!-- just-simple-slides:hidden -->' + eol + (rest ? eol + rest : '');
+}

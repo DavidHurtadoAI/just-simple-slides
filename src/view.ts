@@ -6,6 +6,7 @@ import { search, searchKeymap } from '@codemirror/search';
 import type JustSimpleSlides from './main';
 import { addSlide, deckSections, proposeSectionName, DeckHistory, deleteSlide, markSection, moveSectionTo, moveSlide, moveSlideTo, parseDeck, replaceSlide, slideAt, type Deck, type Moved, type Snapshot } from './deck';
 import { SectionModal } from './section-modal';
+import { setHidden } from './sections';
 import { SlideSurface } from './surface';
 import { appendSlideNotes, readSlideAreas, updateSlideArea } from './details';
 import { clampSize, DEFAULT_LAYOUT, sidebarBounds, sourceBounds } from './layout';
@@ -22,7 +23,7 @@ const activePdfExports = new WeakSet<App>();
 interface Thumbnail { button: HTMLButtonElement; caption: HTMLElement; surface: SlideSurface | null; markdown?: string; visible: boolean }
 export type ViewCommand = 'add' | 'duplicate' | 'delete' | 'up' | 'down' | 'next' | 'previous' | 'first' | 'last'
   | 'section' | 'remove-section' | 'section-up' | 'section-down' | 'title' | 'subtitle' | 'reveal' | 'highlight'
-  | 'notes' | 'sorter' | 'source' | 'normalize' | 'source-panel' | 'export';
+  | 'hide' | 'notes' | 'sorter' | 'source' | 'normalize' | 'source-panel' | 'export';
 interface SectionHeader { element: HTMLElement; start: number; end: number }
 interface HeadingDraft {
   owner: Component; form: HTMLElement; input: HTMLInputElement; status: HTMLElement;
@@ -291,6 +292,7 @@ export class SlidesView extends TextFileView {
     const railFooter = this.railFooter = sidebar.createDiv({ cls: 'jss-rail-footer' });
     this.button(railFooter, 'copy', 'Duplicate slide', () => this.perform('duplicate'));
     this.button(railFooter, 'list-plus', 'Start a section at this slide', () => this.editSection(this.index));
+    this.button(railFooter, 'eye-off', 'Hide or show slide while presenting', () => this.toggleHidden(this.index));
     this.button(railFooter, 'arrow-up', 'Move slide up', () => this.perform('up'));
     this.button(railFooter, 'arrow-down', 'Move slide down', () => this.perform('down'));
     this.button(railFooter, 'trash-2', 'Delete slide (undo with Ctrl/Cmd+Z)', () => this.perform('delete'));
@@ -1028,7 +1030,7 @@ export class SlidesView extends TextFileView {
       'section': true, 'remove-section': section > 0 || sections.length === 1,
       'section-up': section > 0, 'section-down': section >= 0 && section < sections.length - 1,
       'title': editor && this.surface.headingsEditable, 'subtitle': editor && this.surface.headingsEditable,
-      'reveal': editor, 'highlight': editor, 'notes': !this.deck.slides[index]!.areas.length,
+      'reveal': editor, 'highlight': editor, 'hide': true, 'notes': !this.deck.slides[index]!.areas.length,
       'sorter': true, 'source': true, 'normalize': true, 'source-panel': editor,
       'export': Platform.isDesktopApp,
     };
@@ -1047,6 +1049,7 @@ export class SlidesView extends TextFileView {
       case 'title': case 'subtitle': this.editHeading(action); break;
       case 'reveal': this.revealMenu(this.revealButton); break;
       case 'highlight': this.highlightMenu(this.highlightButton); break;
+      case 'hide': this.toggleHidden(index); break;
       case 'notes': this.createSlideNotes(); break;
       case 'sorter': this.setSorter(!this.sorter); break;
       case 'source': void this.editSource(); break;
@@ -1092,8 +1095,7 @@ export class SlidesView extends TextFileView {
     this.counter.setText(`${this.index + 1} / ${this.deck.slides.length}`);
     this.sourceLabel.setText(`Slide ${this.index + 1}`);
     this.updateEditorTabs();
-    const sectionKey = JSON.stringify(this.deck.slides.map(slide => slide.section ?? null));
-    if (rebuild || this.thumbnails.length !== this.deck.slides.length || sectionKey !== this.sectionKey) this.buildThumbnails();
+    if (rebuild || this.thumbnails.length !== this.deck.slides.length || this.structureKey() !== this.sectionKey) this.buildThumbnails();
     this.thumbnails.forEach((thumb, i) => {
       thumb.button.setAttribute('aria-selected', String(i === this.index));
       thumb.button.tabIndex = i === this.index ? 0 : -1;
@@ -1145,6 +1147,8 @@ export class SlidesView extends TextFileView {
     menu.addItem(item => item.setTitle('Add slide after').setIcon('plus').onClick(() => this.perform('add')));
     menu.addItem(item => item.setTitle('Duplicate slide').setIcon('copy').onClick(() => this.perform('duplicate')));
     menu.addItem(item => item.setTitle(starts ? 'Rename section' : 'Start a section at this slide').setIcon(starts ? 'pencil' : 'list-plus').onClick(() => this.editSection(index)));
+    const hidden = !!this.deck.slides[index]?.hidden;
+    menu.addItem(item => item.setTitle(hidden ? 'Show slide' : 'Hide slide').setIcon(hidden ? 'eye' : 'eye-off').onClick(() => this.toggleHidden(index)));
     menu.addSeparator();
     if (index > 0) menu.addItem(item => item.setTitle('Move slide up').setIcon('arrow-up').onClick(() => this.perform('up')));
     if (index < count - 1) menu.addItem(item => item.setTitle('Move slide down').setIcon('arrow-down').onClick(() => this.perform('down')));
@@ -1188,6 +1192,13 @@ export class SlidesView extends TextFileView {
     this.applyStructureChange(source, index);
   }
 
+  /** Hidden slides stay in the note and the editor, but are skipped while presenting and in the PDF. */
+  private toggleHidden(index: number): void {
+    const slide = this.deck.slides[index];
+    if (!this.isFileLoaded() || !slide) return;
+    this.applyStructureChange(replaceSlide(this.source, slide, setHidden(slide.markdown, !slide.hidden, this.deck.eol)), index);
+  }
+
   private reorderSection(section: number, before: number): void {
     if (!this.isFileLoaded()) return;
     const next = moveSectionTo(this.source, this.deck, section, before);
@@ -1211,6 +1222,9 @@ export class SlidesView extends TextFileView {
     if (moved.removedSection !== undefined) new Notice(`Section “${moved.removedSection || 'Untitled section'}” had no slides left and was removed. Undo with Ctrl/Cmd+Z.`);
   }
 
+  /** Sections and hidden slides change the rail itself, not only a thumbnail. */
+  private structureKey(): string { return JSON.stringify(this.deck.slides.map(slide => [slide.section ?? null, !!slide.hidden])); }
+
   private buildThumbnails(): void {
     const focused = this.rail.contains(this.contentEl.ownerDocument.activeElement);
     this.clearDrag();
@@ -1218,7 +1232,7 @@ export class SlidesView extends TextFileView {
     if (this.thumbOwner) this.removeChild(this.thumbOwner);
     this.thumbOwner = this.addChild(new Component());
     this.rail.empty();
-    this.sectionKey = JSON.stringify(this.deck.slides.map(slide => slide.section ?? null));
+    this.sectionKey = this.structureKey();
     const sections = deckSections(this.deck);
     this.sectionHeaders = [];
     this.thumbnails = this.deck.slides.map((slide, i) => {
@@ -1229,6 +1243,11 @@ export class SlidesView extends TextFileView {
       const frame = button.createDiv({ cls: 'jss-thumb-frame', attr: { 'aria-hidden': 'true' } });
       const captionRow = button.createDiv({ cls: 'jss-thumb-caption' });
       captionRow.createSpan({ cls: 'jss-thumb-number', text: String(i + 1).padStart(2, '0') });
+      if (slide.hidden) {
+        button.addClass('is-hidden');
+        const mark = captionRow.createSpan({ cls: 'jss-thumb-hidden', attr: { 'aria-label': 'Hidden while presenting', title: 'Hidden while presenting' } });
+        setIcon(mark, 'eye-off');
+      }
       const caption = captionRow.createSpan({ text: slide.title });
       button.addEventListener('click', () => this.select(i));
       button.addEventListener('dblclick', () => { if (this.sorter) this.setSorter(false); });
@@ -1303,7 +1322,12 @@ export class SlidesView extends TextFileView {
     }
 
     const sourcePath = source.path;
-    const slides = this.deck.slides.map(slide => slide.markdown);
+    // Hidden slides stay out of the PDF, as when presenting.
+    const slides = this.deck.slides.filter(slide => !slide.hidden).map(slide => slide.markdown);
+    if (!slides.length) {
+      new Notice('Every slide is hidden. Show a slide to export it.');
+      return;
+    }
     const controller = this.pdfExport = new AbortController();
     const { signal } = controller;
     activePdfExports.add(this.app);
@@ -1365,7 +1389,12 @@ class Presentation extends Component {
   private surface!: SlideSurface;
   private counter!: HTMLElement;
   private progress!: HTMLElement;
-  private ticks: HTMLElement[] = [];
+  /** The progress mark of each visible slide, by slide index. */
+  private ticks = new Map<number, HTMLElement>();
+  private exitHint!: HTMLElement;
+  private exitArmed = 0;
+  /** Electron window fullscreen: Esc stays with the player instead of leaving fullscreen. */
+  private windowFullscreen: { window: ElectronWindow; was: boolean } | null = null;
   private previous!: HTMLButtonElement;
   private next!: HTMLButtonElement;
   private ownsFullscreen = false;
@@ -1391,9 +1420,9 @@ class Presentation extends Component {
     this.scope = new Scope(view.app.scope);
     for (const key of ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter']) this.scope.register([], key, () => { this.go(1); return false; });
     for (const key of ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace']) this.scope.register([], key, () => { this.go(-1); return false; });
-    this.scope.register([], 'Home', () => { this.show(0); return false; });
-    this.scope.register([], 'End', () => { this.show(this.deck.slides.length - 1, 'last'); return false; });
-    this.scope.register([], 'Escape', () => { this.stop(); return false; });
+    this.scope.register([], 'Home', () => { this.show(this.edge(1)); return false; });
+    this.scope.register([], 'End', () => { this.show(this.edge(-1), 'last'); return false; });
+    this.scope.register([], 'Escape', () => { this.escape(); return false; });
   }
 
   async start(): Promise<void> {
@@ -1405,15 +1434,22 @@ class Presentation extends Component {
     this.previous = this.control(controls, 'chevron-left', 'Previous slide', () => this.go(-1));
     this.counter = controls.createSpan({ cls: 'jss-player-counter', attr: { 'aria-live': 'polite' } });
     this.next = this.control(controls, 'chevron-right', 'Next slide', () => this.go(1));
-    this.control(controls, 'minimize', 'Exit presentation (Esc)', () => this.stop());
+    this.control(controls, 'minimize', 'Exit presentation (Esc twice)', () => this.stop());
+    this.exitHint = this.root.createDiv({ cls: 'jss-player-hint', text: 'Press Esc again to end the presentation', attr: { 'aria-live': 'polite' } });
     this.progress = this.root.createDiv({ cls: 'jss-player-progress', attr: {
       role: 'progressbar', 'aria-label': 'Presentation progress', 'aria-valuemin': '0',
-      'aria-valuemax': String(this.deck.slides.length),
+      'aria-valuemax': String(this.deck.slides.filter(slide => !slide.hidden).length),
     } });
-    // One quiet mark per slide; the current one in the accent color. A wider gap separates sections.
-    this.ticks = this.deck.slides.map((slide, i) => this.progress.createDiv({
-      cls: `jss-player-tick${i > 0 && slide.section !== undefined ? ' is-section-start' : ''}`,
-    }));
+    // One quiet mark per visible slide; the current one in the accent color.
+    // A taller divider marks where each section begins.
+    let section = 0, tickSection = -1;
+    this.deck.slides.forEach((slide, i) => {
+      if (slide.section !== undefined && i > 0) section++;
+      if (slide.hidden) return;
+      const starts = tickSection >= 0 && section !== tickSection;
+      tickSection = section;
+      this.ticks.set(i, this.progress.createDiv({ cls: `jss-player-tick${starts ? ' is-section-start' : ''}` }));
+    });
     this.registerDomEvent(this.root, 'click', event => {
       if ((event.target as HTMLElement).closest('a, button, input, video, audio, iframe')) return;
       if (this.renderedSequence === this.sequence) {
@@ -1438,7 +1474,14 @@ class Presentation extends Component {
     this.scopePushed = true;
     this.root.focus();
     this.show(this.index);
-    // Works in desktop/mobile WebViews; the overlay remains usable if fullscreen is denied.
+    // Desktop: fullscreen the Obsidian window, so Esc reaches the player (two presses end it).
+    // Elsewhere: browser fullscreen; the overlay remains usable if fullscreen is denied.
+    const electronWindow = currentElectronWindow(this.document);
+    if (electronWindow) {
+      this.windowFullscreen = { window: electronWindow, was: electronWindow.isFullScreen() };
+      if (!this.windowFullscreen.was) electronWindow.setFullScreen(true);
+      return;
+    }
     if (!this.document.fullscreenElement && this.root.requestFullscreen) {
       try { await this.root.requestFullscreen(); this.ownsFullscreen = true; }
       catch { /* Some mobile WebViews do not expose browser fullscreen. */ }
@@ -1453,6 +1496,33 @@ class Presentation extends Component {
     });
   }
 
+  /** First Esc closes a highlight, or shows a hint; a second Esc within two seconds ends the presentation. */
+  private escape(): void {
+    if (this.surface.zoomedIndex !== null) { this.clickZoom(null); return; }
+    const win = this.document.defaultView;
+    if (this.exitArmed) { this.stop(); return; }
+    this.exitHint.addClass('is-visible');
+    this.exitArmed = win?.setTimeout(() => {
+      this.exitArmed = 0;
+      this.exitHint.removeClass('is-visible');
+    }, 2000) ?? 0;
+  }
+
+  /** The next visible slide in a direction, or -1. Hidden slides are skipped. */
+  private neighbor(direction: -1 | 1): number {
+    for (let i = this.index + direction; i >= 0 && i < this.deck.slides.length; i += direction) {
+      if (!this.deck.slides[i]!.hidden) return i;
+    }
+    return -1;
+  }
+
+  /** The first (1) or last (-1) visible slide. */
+  private edge(from: -1 | 1): number {
+    const order = this.deck.slides.map((_, i) => i);
+    if (from < 0) order.reverse();
+    return order.find(i => !this.deck.slides[i]!.hidden) ?? this.index;
+  }
+
   private control(host: HTMLElement, icon: string, label: string, action: () => void): HTMLButtonElement {
     const button = host.createEl('button', { cls: 'jss-button jss-icon-button', attr: { 'aria-label': label, title: label } });
     setIcon(button, icon);
@@ -1465,15 +1535,15 @@ class Presentation extends Component {
     if (this.timeline) {
       const position = this.position + direction;
       if (position >= 0 && position < this.timeline.length) { this.moveTo(position, direction > 0); return; }
-      const index = this.index + direction;
-      if (this.deck.slides[index]) this.show(index, direction > 0 ? 'first' : 'last');
+      const index = this.neighbor(direction);
+      if (index >= 0) this.show(index, direction > 0 ? 'first' : 'last');
       return;
     }
     const step = this.step + direction;
     if (step >= 0 && step <= this.lastStep) this.setStep(step, direction > 0);
     else {
-      const index = this.index + direction;
-      if (this.deck.slides[index]) this.show(index, direction > 0 ? 'first' : 'last');
+      const index = this.neighbor(direction);
+      if (index >= 0) this.show(index, direction > 0 ? 'first' : 'last');
     }
   }
 
@@ -1549,14 +1619,18 @@ class Presentation extends Component {
   }
 
   private updateControls(): void {
-    const current = this.index + 1;
-    const count = this.deck.slides.length;
+    // Counted among the slides that are shown.
+    const visible = this.deck.slides.filter(slide => !slide.hidden).length;
+    const before = this.deck.slides.slice(0, this.index).filter(slide => !slide.hidden).length;
+    const hidden = !!this.deck.slides[this.index]?.hidden;
+    const current = hidden ? before : before + 1;
+    const count = Math.max(visible, 1);
     const stepLabel = this.lastStep ? ` · Step ${this.step + 1} / ${this.lastStep + 1}` : '';
-    this.counter.setText(`${current} / ${count}${stepLabel}`);
-    this.ticks.forEach((tick, i) => {
+    this.counter.setText(`${hidden ? 'Hidden slide' : `${current} / ${count}`}${stepLabel}`);
+    for (const [i, tick] of this.ticks) {
       tick.toggleClass('is-current', i === this.index);
       tick.toggleClass('is-past', i < this.index);
-    });
+    }
     this.progress.setAttribute('aria-valuenow', String(current));
     this.progress.setAttribute('aria-valuetext', `Slide ${current} of ${count}`);
     const atStart = this.timeline ? this.position === 0 : this.step === 0;
@@ -1565,8 +1639,8 @@ class Presentation extends Component {
     this.next.title = atEnd ? 'Next slide' : 'Next step';
     this.previous.setAttribute('aria-label', this.previous.title);
     this.next.setAttribute('aria-label', this.next.title);
-    this.previous.disabled = this.index === 0 && atStart;
-    this.next.disabled = current === count && atEnd;
+    this.previous.disabled = this.neighbor(-1) < 0 && atStart;
+    this.next.disabled = this.neighbor(1) < 0 && atEnd;
   }
   refit(): void { this.surface?.scheduleFit(); }
   stop(): void {
@@ -1578,9 +1652,24 @@ class Presentation extends Component {
   }
   onunload(): void {
     this.stopped = true;
+    if (this.exitArmed) this.document.defaultView?.clearTimeout(this.exitArmed);
+    if (this.windowFullscreen && !this.windowFullscreen.was) this.windowFullscreen.window.setFullScreen(false);
     if (this.scopePushed) this.view.app.keymap.popScope(this.scope);
     if (this.ownsFullscreen && this.document.fullscreenElement === this.root) void this.document.exitFullscreen().catch(() => {});
     this.root?.remove();
     this.previousFocus?.focus();
   }
+}
+
+interface ElectronWindow { isFullScreen(): boolean; setFullScreen(flag: boolean): void }
+
+/** Obsidian desktop's own window, through Electron; null on mobile or without remote. */
+function currentElectronWindow(doc: Document): ElectronWindow | null {
+  const host = doc.defaultView as (Window & { require?: (id: string) => unknown }) | null;
+  if (!Platform.isDesktopApp || !host?.require) return null;
+  try {
+    const electron = host.require('electron') as { remote?: { getCurrentWindow?: () => ElectronWindow } };
+    const win = electron.remote?.getCurrentWindow?.();
+    return win && typeof win.setFullScreen === 'function' && typeof win.isFullScreen === 'function' ? win : null;
+  } catch { return null; }
 }

@@ -2,7 +2,7 @@ import { readSlideAreas, slideCallout, type SlideArea } from './details.ts';
 import { readPresentationTitle, type PresentationTitle } from './presentation-title.ts';
 import { protectedMarkdown } from './markdown-blocks.ts';
 import { headingValue } from './slide-headings.ts';
-import { listSections, readSection, setSection, type Section } from './sections.ts';
+import { listSections, readHidden, readSection, setSection, type Section } from './sections.ts';
 
 export interface Slide {
   start: number;
@@ -12,6 +12,8 @@ export interface Slide {
   areas: SlideArea[];
   /** Present when this slide starts a section. */
   section?: string;
+  /** Skipped while presenting and in the PDF. */
+  hidden?: boolean;
 }
 export interface Deck { slides: Slide[]; eol: string; prefixEnd: number; presentation?: PresentationTitle }
 
@@ -51,7 +53,8 @@ function makeSlide(source: string, start: number, end: number, index: number): S
   const markdown = source.slice(start, end);
   const title = headingValue(markdown, 'title');
   const section = readSection(markdown);
-  return { start, end, markdown, title: title || `Slide ${index + 1}`, areas: readSlideAreas(markdown), ...section === undefined ? {} : { section } };
+  return { start, end, markdown, title: title || `Slide ${index + 1}`, areas: readSlideAreas(markdown),
+    ...section === undefined ? {} : { section }, ...readHidden(markdown) ? { hidden: true } : {} };
 }
 
 export function deckSections(deck: Deck): Section[] { return listSections(deck.slides.map(slide => slide.section)); }
