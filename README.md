@@ -55,7 +55,7 @@ Group slides into sections, like PowerPoint, to see and move the story in larger
 - **Drag the header** to move the whole section, with every slide, image and private note. The accent line shows where it will land. The header menu (**⋯** or right-click) also offers **Rename**, **Move section up/down** and **Remove section**, which keeps the slides.
 - Drag a single slide into another section. Dropped just above a header, it ends the previous section; just below, it starts that section. A section left with no slides disappears, with a notice. **Ctrl/Cmd+Z** undoes any of these steps.
 
-Slides before the first section belong to none and always stay at the start. In Markdown, a section is one invisible HTML comment at the top of its first slide:
+As in PowerPoint, once a presentation has sections, every slide belongs to one. Starting the first section in the middle also creates a **Default section** for the opening slides; rename it like any other. The first section can only be removed when it is the last one left. In Markdown, a section is one invisible HTML comment at the top of its first slide:
 
 ```md
 <!-- just-simple-slides:section Introduction -->

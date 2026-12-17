@@ -34,11 +34,25 @@ test('slides before the first section belong to none', () => {
   assert.deepEqual(groups(source), [['A', ['One']]]);
 });
 
-test('markSection creates a section at a slide and can remove it', () => {
+test('a first section in the middle also starts a default section, like PowerPoint', () => {
   const source = deckOf('## One', '## Two', '## Three');
   const marked = markSection(source, parseDeck(source), 1, 'Middle');
-  assert.deepEqual(groups(marked), [['Middle', ['Two', 'Three']]]);
-  assert.equal(markSection(marked, parseDeck(marked), 1, undefined), source);
+  assert.deepEqual(groups(marked), [['Default section', ['One']], ['Middle', ['Two', 'Three']]]);
+  // The first section cannot be removed while others exist; the others can.
+  assert.equal(markSection(marked, parseDeck(marked), 0, undefined), marked);
+  const removed = markSection(marked, parseDeck(marked), 1, undefined);
+  assert.deepEqual(groups(removed), [['Default section', ['One', 'Two', 'Three']]]);
+  // The last section can be removed, leaving the original note.
+  assert.equal(markSection(removed, parseDeck(removed), 0, undefined), source);
+  // A first section at slide 1 needs no default section.
+  assert.deepEqual(groups(markSection(source, parseDeck(source), 0, 'All')), [['All', ['One', 'Two', 'Three']]]);
+});
+
+test('a slide moved to the very top joins the first section', () => {
+  const source = deckOf(`${mark('A')}\n\n## A1`, '## A2', `${mark('B')}\n\n## B1`);
+  const moved = moveSlideTo(source, parseDeck(source), 2, 0, true);
+  assert.deepEqual(groups(moved.source), [['A', ['B1', 'A1', 'A2']]]);
+  assert.equal(moved.removedSection, 'B');
 });
 
 test('moving a section moves all its slides, notes included', () => {

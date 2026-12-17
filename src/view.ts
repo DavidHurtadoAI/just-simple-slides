@@ -1024,7 +1024,10 @@ export class SlidesView extends TextFileView {
     menu.addItem(item => item.setTitle('Rename section').setIcon('pencil').onClick(() => this.editSection(header.start)));
     if (section > 0) menu.addItem(item => item.setTitle('Move section up').setIcon('arrow-up').onClick(() => this.reorderSection(section, section - 1)));
     if (section < this.sectionHeaders.length - 1) menu.addItem(item => item.setTitle('Move section down').setIcon('arrow-down').onClick(() => this.reorderSection(section, section + 2)));
-    menu.addItem(item => item.setTitle('Remove section (keep slides)').setIcon('list-x').onClick(() => this.setSection(header.start, undefined)));
+    // The first section holds the opening slides while other sections exist.
+    if (section > 0 || this.sectionHeaders.length === 1) {
+      menu.addItem(item => item.setTitle('Remove section (keep slides)').setIcon('list-x').onClick(() => this.setSection(header.start, undefined)));
+    }
     if (at instanceof MouseEvent) menu.showAtMouseEvent(at);
     else {
       const rect = at.getBoundingClientRect();

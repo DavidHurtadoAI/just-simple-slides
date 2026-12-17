@@ -5,6 +5,7 @@
 - Add sections. Start one at the selected slide, rename it, remove it, and drag its header to move the whole section with all its slides and private notes. Works in the thumbnail rail and in Slide sorter, with undo.
 - In the slide preview, each block revealed by a step shows a small numbered badge (1, 2, 3...). Thumbnails, the player and PDF stay clean.
 - The title and subtitle pencil is now a labeled **Edit titles** button, like **Reveal steps**.
+- As in PowerPoint, every slide belongs to a section once there is one: starting the first section mid-deck adds a renamable **Default section** for the opening slides.
 - Moving, duplicating or deleting single slides keeps sections in place. A section is stored as one invisible `<!-- just-simple-slides:section Name -->` comment at the top of its first slide.
 
 ## 0.2.11

@@ -125,6 +125,12 @@ export function moveSlideTo(source: string, deck: Deck, index: number, target: n
     names[after] = undefined;
   }
   order.splice(target, 0, index);
+  // With sections, the first slide always starts one: slides moved above it join it.
+  const firstNamed = order.findIndex(i => names[i] !== undefined);
+  if (firstNamed > 0 && deck.slides[0]!.section !== undefined) {
+    names[order[0]!] = names[order[firstNamed]!];
+    names[order[firstNamed]!] = undefined;
+  }
   return { source: arrange(source, deck, order, names), index: target, ...removedSection === undefined ? {} : { removedSection } };
 }
 
@@ -144,10 +150,21 @@ export function moveSectionTo(source: string, deck: Deck, section: number, befor
 }
 
 /** Change the slide at index into a section start, or rename its section. */
+export const DEFAULT_SECTION = 'Default section';
+
+/**
+ * Like PowerPoint, once a deck has sections every slide belongs to one. The first
+ * section added after slide 1 also starts a default section at the first slide.
+ * The first section cannot be removed while others exist.
+ */
 export function markSection(source: string, deck: Deck, index: number, name: string | undefined): string {
   const slide = deck.slides[index];
   if (!slide) return source;
-  return replaceSlide(source, slide, setSection(slide.markdown, name, deck.eol));
+  if (name === undefined && index === 0 && deckSections(deck).length > 1) return source;
+  const marked = replaceSlide(source, slide, setSection(slide.markdown, name, deck.eol));
+  const first = deck.slides[0]!;
+  if (name === undefined || index === 0 || first.section !== undefined) return marked;
+  return replaceSlide(marked, first, setSection(first.markdown, DEFAULT_SECTION, deck.eol));
 }
 
 /** Rebuild slides in a new order, keeping separators in place and touching only changed section markers. */
