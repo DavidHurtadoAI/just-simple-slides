@@ -137,3 +137,16 @@ test('new sections get a numbered proposed name', () => {
   assert.equal(proposeSectionName(parseDeck(two), 3), 'Section 3');
   assert.equal(proposeSectionName(parseDeck(two), 1), 'Section 3');
 });
+
+test('hidden slides keep their marker through moves, duplicates and section changes', () => {
+  const hiddenMark = '<!-- just-simple-slides:hidden -->';
+  const source = deckOf(`${mark('One')}\n\n${hiddenMark}\n\n## A`, '## B', '## C');
+  const deck = parseDeck(source);
+  assert.deepEqual(deck.slides.map(slide => !!slide.hidden), [true, false, false]);
+  const moved = moveSlideTo(source, deck, 0, 2).source;
+  assert.deepEqual(parseDeck(moved).slides.map(slide => [slide.title, !!slide.hidden]), [['B', false], ['C', false], ['A', true]]);
+  const duplicated = addSlide(source, deck, 0, true).source;
+  assert.deepEqual(parseDeck(duplicated).slides.map(slide => !!slide.hidden), [true, true, false, false]);
+  const sectioned = markSection(source, deck, 0, 'Renamed');
+  assert.equal(parseDeck(sectioned).slides[0].hidden, true);
+});

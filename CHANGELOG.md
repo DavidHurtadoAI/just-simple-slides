@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+**Hide slides.** Right-click a slide and choose **Hide slide** (or use the eye button under the slides) to keep it in the note but skip it while presenting and in the PDF. Hidden slides look dimmed in the editor, with a crossed-out eye. Also as a command and `obsidian just-simple-slides:hide`.
+
+**Progress marks.** While presenting, a row of small, quiet marks at the bottom of the screen shows the whole presentation: one per visible slide, with a slightly taller divider where each section begins. Past slides are a little darker and the current slide uses your theme's accent color, so you see where you are and how much is left.
+
+**Esc twice to end.** The first Esc shows a small hint in the lower-right corner; a second Esc within two seconds ends the presentation. If an image is zoomed in, Esc puts it back first. On desktop the player now uses Obsidian's window fullscreen, so Esc no longer leaves fullscreen on its own.
+
+**Calmer highlight.** The highlight zoom animation is twice as slow (0.64 s), smoother to follow.
+
 ## 0.4.0
 
 **Highlight: zoom in on an image or diagram.** Open **Highlight** next to Reveal steps and pick an image, figure or diagram; a small zoom icon marks it in the slide preview. While presenting, click or tap it to bring it to the center, large, over the slide with a quick animation, and click again to put it back. Next and Previous include each highlight in the slide's sequence: zoom in, zoom out, continue, also together with reveal steps. A highlight is one invisible `<!-- just-simple-slides:highlight -->` comment. Also as the `highlight` command and `obsidian just-simple-slides:highlight`.

@@ -79,3 +79,13 @@ test('highlight toggles zoom on an image block and refuses text', () => {
   assert.equal(run('highlight', on.source, { slide: '1', block: '2' }).source, source);
   assert.throws(() => run('highlight', source, { slide: '1', block: '1' }), /not an image or a diagram/);
 });
+
+test('hide and show a slide; list marks it', () => {
+  const source = deckOf(`${mark('Intro')}\n\n## A`, '## B');
+  const hidden = run('hide', source, { slide: '1' }).source;
+  assert.equal(parseDeck(hidden).slides[0].hidden, true);
+  assert.equal(parseDeck(hidden).slides[0].section, 'Intro');
+  assert.equal(run('list', hidden).output, '[Intro]\n1. A (hidden)\n2. B');
+  assert.equal(run('hide', hidden, { slide: '1', show: 'true' }).source, source);
+  assert.equal(run('hide', hidden, { slide: '1' }).source, hidden);
+});

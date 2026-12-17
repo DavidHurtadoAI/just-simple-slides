@@ -297,7 +297,7 @@ export class SlideSurface extends Component {
     const canvas = this.canvas;
     if (!canvas || (index ?? null) === (this.zoomed?.index ?? null)) return;
     const motion = animate && !this.win.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const timing = { duration: 320, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
+    const timing = { duration: 640, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
     const current = this.zoomed;
     if (current) {
       this.zoomed = null;
