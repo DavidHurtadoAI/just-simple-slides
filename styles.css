@@ -124,8 +124,8 @@
 .jss-slide-header { flex: 0 0 auto; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
 .jss-title-region, .jss-subtitle-region { position: relative; width: 100%; overflow: hidden; }
 .jss-fit-content { position: absolute; top: 0; left: 0; transform-origin: top left; display: flow-root; overflow-wrap: anywhere; }
-.jss-slide.markdown-rendered .jss-slide-header .jss-title { font-family: var(--h1-font, var(--font-text)); font-size: 74px; font-weight: var(--h1-weight, 700); line-height: 1.12; letter-spacing: -0.025em; margin: 0; padding: 0; border: none; color: var(--h1-color, var(--text-normal)); }
-.jss-slide.markdown-rendered .jss-slide-header .jss-subtitle { font-family: var(--h2-font, var(--font-text)); font-size: 38px; font-weight: var(--h2-weight, 500); line-height: 1.25; margin: 0; padding: 0; border: none; color: var(--text-muted); }
+.jss-slide.markdown-rendered .jss-slide-header .jss-title { font-family: var(--h1-font, var(--font-text)); font-size: 56px; font-weight: var(--h1-weight, 700); line-height: 1.12; letter-spacing: -0.025em; margin: 0; padding: 0; border: none; color: var(--h1-color, var(--text-normal)); }
+.jss-slide.markdown-rendered .jss-slide-header .jss-subtitle { font-family: var(--h2-font, var(--font-text)); font-size: 34px; font-weight: var(--h2-weight, 500); line-height: 1.25; margin: 0; padding: 0; border: none; color: var(--text-muted); }
 .jss-slide-body { display: flex; flex: 1; min-height: 0; min-width: 0; gap: 68px; align-items: stretch; }
 .jss-text-region { position: relative; min-width: 0; flex: 1 1 52%; overflow: hidden; }
 .jss-text { font-family: var(--font-text); line-height: 1.45; }

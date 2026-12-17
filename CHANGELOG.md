@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+**Smaller titles.** Slide titles are smaller (56 px instead of 74 px on the 1600 × 900 slide) and subtitles too (34 px instead of 38 px). Titles no longer dominate the slide, and the content gets more room. Applies to the editor, presentation mode and PDF.
+
 ## 0.3.1
 
 **Commands for everything.** Every button and menu action is now a command: add, duplicate, delete and move slides, navigate, sections, titles, reveal steps, slide notes, Slide sorter, Edit source, Normalize headings and Export. Assign hotkeys or run them from the palette.
