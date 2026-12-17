@@ -17,7 +17,7 @@ const allMatch = value => page.evaluate(value => {
 }, value);
 try {
   await page.evaluate(async source => {
-    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/Development/just-simple-slides/qa/vault') throw Error('Not test vault');
+    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/@Nexus-dev') throw Error('Not test vault');
     for (const type of ['just-simple-slides', 'markdown']) for (const leaf of app.workspace.getLeavesOfType(type)) {
       if (leaf.view.file) await leaf.view.save(); await leaf.setViewState({ type: 'empty', state: {} });
     }
@@ -45,7 +45,7 @@ try {
   check('the stale disk echo preserves normalization undo history', await allMatch(source));
   await page.evaluate(() => jssSaveFirst.view.undo(true));
   await page.waitForTimeout(2400);
-  check('autosave ultimately writes the newest normalized buffer', await allMatch(expected) && await readFile('qa/vault/Save order QA.md', 'utf8') === expected);
+  check('autosave ultimately writes the newest normalized buffer', await allMatch(expected) && await readFile('../../@Nexus-dev/Save order QA.md', 'utf8') === expected);
   const external = expected.replace('## First', '## External title');
   await page.evaluate(async external => { await app.vault.modify(jssSaveFirst.view.file, external); }, external);
   await page.waitForFunction(external => jssSaveFirst.view.getViewData() === external && jssSaveSecond.view.getViewData() === external, external);

@@ -1,4 +1,4 @@
-// Optional live QA. Only connect to this project's isolated Obsidian vault/profile.
+// Optional live QA. Only connect to the shared @Nexus-dev test vault/profile.
 import {createRequire} from 'node:module';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -47,7 +47,7 @@ try {
   const trust=page.getByRole('button',{name:'Confiar en el autor y activar complementos',exact:true});if(await trust.count())await trust.click();
   await page.evaluate(async({note,original})=>{
     const path=app.vault.adapter.basePath.split(String.fromCharCode(92)).join('/');
-    if(path!=='C:/Users/dhtor/OneDrive/@Obsidian-dev/Development/just-simple-slides/qa/vault')throw Error('Refusing non-test vault');
+    if(path!=='C:/Users/dhtor/OneDrive/@Obsidian-dev/@Nexus-dev')throw Error('Refusing non-test vault');
     await new Promise(resolve=>app.workspace.onLayoutReady(resolve));
     for(const type of ['just-simple-slides','markdown'])for(const leaf of app.workspace.getLeavesOfType(type)){
       if(type==='just-simple-slides'||leaf.view.file?.path===note||leaf.getViewState().state?.file===note){if(leaf.view.file)await leaf.view.save();await leaf.setViewState({type:'empty',state:{}});}
@@ -104,7 +104,7 @@ try {
   await native();await page.keyboard.press('Control+z');await pause(250);
   check('native undo history survives opening and closing slide tabs',(await state()).data===original&&(await state()).native===original);
   await pause(2400);
-  check('closing a tab with pending edits cannot overwrite a later native undo',await readFile(`qa/vault/${note}`,'utf8')===original);
+  check('closing a tab with pending edits cannot overwrite a later native undo',await readFile(`../../@Nexus-dev/${note}`,'utf8')===original);
   check('ordinary cross-tab edits produce no file-merge notices',!(await page.locator('.notice').allTextContents()).some(text=>text.includes(note)));
   await slides();
 
@@ -167,7 +167,7 @@ try {
   await slides();await area().click();await page.keyboard.press('Control+End');await page.keyboard.insertText(' QUICK_PRIVATE_EDIT');
   const rapid=await state();
   check('rapid native-to-area editing preserves unsaved native content',rapid.data.includes('# UNSAVED_NATIVE_TITLE')&&rapid.data.includes('Second private. QUICK_PRIVATE_EDIT')&&rapid.native===rapid.data);
-  await pause(2400);check('autosave writes the combined native and private edits',(await readFile(`qa/vault/${note}`,'utf8'))===(await state()).data);
+  await pause(2400);check('autosave writes the combined native and private edits',(await readFile(`../../@Nexus-dev/${note}`,'utf8'))===(await state()).data);
 
   await setSource('# Plain slide\n\nNo private areas.');await slides();
   const emptyBefore=(await state()).data;
@@ -186,7 +186,7 @@ try {
   // Exact in-memory newline preservation is covered by the area unit tests.
   check('CRLF area edits preserve all content outside that callout',(await state()).data.replace(/\r\n/g,'\n')===crlf.replace('Last line.','Last line. Added.').replace(/\r\n/g,'\n'));
   await editSource();check('source navigation handles original CRLF offsets',await atSelectedSlide());await slides();
-  await pause(2400);check('native-owned autosave preserves every line through native newline normalization',(await readFile(`qa/vault/${note}`,'utf8')).replace(/\r\n/g,'\n')===crlf.replace('Last line.','Last line. Added.').replace(/\r\n/g,'\n'));
+  await pause(2400);check('native-owned autosave preserves every line through native newline normalization',(await readFile(`../../@Nexus-dev/${note}`,'utf8')).replace(/\r\n/g,'\n')===crlf.replace('Last line.','Last line. Added.').replace(/\r\n/g,'\n'));
 
   await setSource(original);await slides();await thumbs.nth(1).click();await page.getByRole('tab',{name:'Cues',exact:true}).click();
   await page.locator('.jss-app').screenshot({path:'qa/details.png'});
@@ -298,7 +298,7 @@ try {
   await page.waitForFunction(()=>!app.workspace.getLeavesOfType('just-simple-slides').includes(jssSlidesTestLeaf));
   check('closing the slide tab leaves the original Markdown editor open',await page.evaluate(()=>!app.workspace.getLeavesOfType('just-simple-slides').includes(jssSlidesTestLeaf)&&app.workspace.getLeavesOfType('markdown').includes(jssNativeTestLeaf)));
   check('native Markdown contains the unchanged source after closing slides',await page.evaluate(original=>jssNativeTestLeaf.view.editor.getValue()===original,original));
-  check('the source file stays byte-for-byte intact after the round trip',await readFile(`qa/vault/${note}`,'utf8')===original);
+  check('the source file stays byte-for-byte intact after the round trip',await readFile(`../../@Nexus-dev/${note}`,'utf8')===original);
   await native();await page.evaluate(()=>{const e=jssNativeTestLeaf.view.editor;e.setCursor(e.offsetToPos(e.getValue().indexOf('# A little more detail')));});
   await page.evaluate(async()=>{await app.plugins.plugins['just-simple-slides'].open(jssNativeTestLeaf.view.file);globalThis.jssSlidesTestLeaf=app.workspace.activeLeaf;});await pause(250);
   check('a newly opened slide tab follows the native cursor',(await state()).index===4);
@@ -314,12 +314,12 @@ try {
   check('closing an edited slide tab keeps its changes in the surviving slide tab',await page.evaluate(()=>!app.workspace.getLeavesOfType('just-simple-slides').includes(jssSecondSlidesLeaf)&&jssSlidesTestLeaf.view.getViewData().includes('SLIDES_ONLY_EDIT')));
   await slides();await page.evaluate(()=>jssSlidesTestLeaf.view.focusEditor());
   await page.keyboard.press('Control+End');await page.keyboard.insertText(' KEEP_LATEST');await pause(2400);
-  check('a surviving slide tab saves without a native Markdown editor',await readFile(`qa/vault/${note}`,'utf8')===await page.evaluate(()=>jssSlidesTestLeaf.view.getViewData()));
+  check('a surviving slide tab saves without a native Markdown editor',await readFile(`../../@Nexus-dev/${note}`,'utf8')===await page.evaluate(()=>jssSlidesTestLeaf.view.getViewData()));
   await page.evaluate(original=>{const v=jssSlidesTestLeaf.view;v.setViewData(original,true);v.select(4);},original);
   await editSource();await page.evaluate(()=>{globalThis.jssNativeTestLeaf=app.workspace.activeLeaf;});
   check('Edit source opens a new native tab only when the original was closed',await atSelectedSlide()&&await page.evaluate(()=>app.workspace.getLeavesOfType('markdown').length===1&&app.workspace.getLeavesOfType('just-simple-slides').includes(jssSlidesTestLeaf)));
   await pause(250);
-  check('reopening the native Markdown editor retains the restored source',await page.evaluate(original=>jssNativeTestLeaf.view.editor.getValue()===original,original)&&await readFile(`qa/vault/${note}`,'utf8')===original);
+  check('reopening the native Markdown editor retains the restored source',await page.evaluate(original=>jssNativeTestLeaf.view.editor.getValue()===original,original)&&await readFile(`../../@Nexus-dev/${note}`,'utf8')===original);
   await slides();
   await page.evaluate(async()=>{app.workspace.moveLeafToPopout(jssNativeTestLeaf);await app.workspace.revealLeaf(jssNativeTestLeaf);});
   await page.waitForFunction(()=>jssNativeTestLeaf.view.contentEl.ownerDocument!==document);

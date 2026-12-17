@@ -24,7 +24,7 @@ try {
   const trust = page.getByRole('button', { name: 'Confiar en el autor y activar complementos', exact: true });
   if (await trust.count()) { await trust.click(); await page.waitForFunction(() => app.plugins.plugins['just-simple-slides']); }
   await page.evaluate(async ({ original, version }) => {
-    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/Development/just-simple-slides/qa/vault') throw Error('Not test vault');
+    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/@Nexus-dev') throw Error('Not test vault');
     await new Promise(resolve => app.workspace.onLayoutReady(resolve));
     for (const type of ['just-simple-slides', 'markdown']) for (const leaf of app.workspace.getLeavesOfType(type)) {
       if (leaf.view.file) await leaf.view.save(); await leaf.setViewState({ type: 'empty', state: {} });
@@ -117,7 +117,7 @@ try {
   await popup.locator('.jss-editor .cm-content').click(); await popup.keyboard.press('Control+Home'); await popup.keyboard.press('ArrowRight');
   check('floating notes retain text-cursor movement in the correct document', (await state()).index === 0 && (await state()).caret === 1 && (await state()).notesFocus);
   await page.evaluate(async () => { await jssArrowLeaf.view.save(); });
-  check('navigation leaves the saved Markdown unchanged', await readFile('qa/vault/Arrow navigation QA.md', 'utf8') === original);
+  check('navigation leaves the saved Markdown unchanged', await readFile('../../@Nexus-dev/Arrow navigation QA.md', 'utf8') === original);
   check('no arrow-navigation runtime errors', errors.length === 0);
   await writeFile('qa/arrow-navigation-results.json', JSON.stringify({ pass: true, version, checks, errors }, null, 2));
 } catch (error) {

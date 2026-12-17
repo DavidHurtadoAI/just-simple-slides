@@ -32,7 +32,7 @@ try {
   const trust = page.getByRole('button', { name: 'Confiar en el autor y activar complementos', exact: true });
   if (await trust.count()) { await trust.click(); await page.waitForFunction(() => app.plugins.plugins['just-simple-slides']); }
   await page.evaluate(async ({ fixture, version }) => {
-    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/Development/just-simple-slides/qa/vault') throw Error('Wrong vault');
+    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/@Nexus-dev') throw Error('Wrong vault');
     await new Promise(resolve => app.workspace.onLayoutReady(resolve));
     for (const type of ['just-simple-slides', 'markdown']) for (const leaf of app.workspace.getLeavesOfType(type)) {
       if (leaf.view.file) await leaf.view.save(); await leaf.setViewState({ type: 'empty', state: {} });
@@ -115,7 +115,7 @@ try {
   check('the bar stays aligned in a narrow floating window', (await state()).height === 2 && (await state()).bottomError < 1 && Math.abs((await state()).width - (await state()).fullWidth) < 1);
   await exit(); check('Escape removes the progress bar and restores the selected slide', await popup.locator('.jss-player-progress').count() === 0 && await page.evaluate(() => jssProgressLeaf.view.index === 5 && !jssProgressLeaf.view.player));
   await page.evaluate(async () => { await jssProgressLeaf.view.save(); });
-  check('progress leaves the source Markdown unchanged byte for byte', await readFile('qa/vault/Presentation progress QA.md', 'utf8') === fixture);
+  check('progress leaves the source Markdown unchanged byte for byte', await readFile('../../@Nexus-dev/Presentation progress QA.md', 'utf8') === fixture);
   check('no presentation progress runtime errors', errors.length === 0);
   await writeFile('qa/presentation-progress-results.json', JSON.stringify({ pass: true, version, checks, errors }, null, 2));
 } catch (error) {

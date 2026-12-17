@@ -25,7 +25,7 @@ const fixture = process.env.QA_NORMALIZE_HEADINGS ? normalizeHeadings(rawFixture
 let popup;
 try {
   await page.evaluate(async fixture => {
-    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/Development/just-simple-slides/qa/vault') throw Error('Not the test vault');
+    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/@Nexus-dev') throw Error('Not the test vault');
     await new Promise(resolve => app.workspace.onLayoutReady(resolve));
     const main = app.workspace.getLeavesOfType('markdown').find(l => l.view.contentEl.ownerDocument === document);
     if (main) app.workspace.setActiveLeaf(main, { focus: true });
@@ -96,7 +96,7 @@ try {
   await page.waitForFunction(() => app.workspace.activeLeaf === jssFloatingNative);
   check('Edit source focuses the native note in the original window', await page.evaluate(() => jssFloatingNative.view.editor.hasFocus()));
   await page.evaluate(async () => { await jssFloatingTestLeaf.view.save(); });
-  check('floating navigation leaves the file unchanged', source === fixture && await readFile('qa/vault/Floating notes QA.md', 'utf8') === fixture);
+  check('floating navigation leaves the file unchanged', source === fixture && await readFile('../../@Nexus-dev/Floating notes QA.md', 'utf8') === fixture);
   check('no floating editor runtime errors', errors.length === 0);
   await writeFile('qa/floating-notes-results.json', JSON.stringify({ pass: true, normalized: !!process.env.QA_NORMALIZE_HEADINGS, version, checks, areaCount: areas.length, errors }, null, 2));
 } catch (error) {

@@ -3,7 +3,7 @@ import { parser, GFM } from '@lezer/markdown';
 const markdownParser = parser.configure(GFM);
 // Lezer expects LF. Replace bare CR with an equal-length newline so offsets
 // still address the original Markdown, including legacy CR-only files.
-const parseMarkdown = (source: string) => markdownParser.parse(source.replace(/\r(?!\n)/g, '\n'));
+export const parseMarkdown = (source: string) => markdownParser.parse(source.replace(/\r(?!\n)/g, '\n'));
 export interface SourceRange { from: number; to: number }
 
 /** Source offsets, not rendered DOM. Include Obsidian's %% comments. */

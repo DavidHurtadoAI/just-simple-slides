@@ -100,6 +100,7 @@
 .jss-viewport { position: relative; width: 100%; height: 100%; overflow: hidden; }
 .jss-slide { position: absolute; box-sizing: border-box; width: 1600px; height: 900px; padding: 76px 88px; display: flex; flex-direction: column; gap: 34px; transform-origin: top left; overflow: hidden; background: var(--background-primary); color: var(--text-normal); font-family: var(--font-text); font-size: 34px; line-height: 1.45; text-align: left; contain: layout; }
 .jss-slide.jss-preparing { visibility: hidden; }
+.jss-slide .jss-step-pending { visibility: hidden; opacity: 0; pointer-events: none; }
 /* Also covers callouts introduced later by asynchronous Markdown postprocessors. */
 .jss-slide.markdown-rendered .callout[data-callout="slide" i] { display: none; }
 .jss-slide-header { flex: 0 0 auto; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
@@ -129,6 +130,11 @@
 .jss-media-cell { display: flex; align-items: center; justify-content: center; min-height: 0; min-width: 0; overflow: hidden; }
 .jss-media-cell > :is(p,span,div,a) { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 0; min-width: 0; margin: 0; }
 .jss-slide.markdown-rendered .jss-media .jss-media-cell img { display: block; width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--radius-m); }
+.jss-slide.markdown-rendered .jss-figure-cell > .callout { display: block; margin: 0; padding: 0; border: 0; box-shadow: none; background: transparent; }
+.jss-figure-cell .callout-title { padding: 0; margin-bottom: 0.6em; font-size: 0.95em; line-height: 1.2; }
+.jss-figure-cell .callout-icon { display: none; }
+.jss-figure-cell .callout-content p { margin: 0 0 0.55em; font-size: 0.77em; line-height: 1.3; }
+.jss-slide.markdown-rendered .jss-media .jss-figure-cell .callout-content img { height: auto; max-height: 470px; object-position: left top; }
 .jss-slide.markdown-rendered .image-embed { padding: 0; background: transparent; }
 .jss-slide.markdown-rendered .jss-text img, .jss-slide.markdown-rendered .jss-text svg { max-width: 100%; height: auto; }
 /* Diagram sizes are logical slide pixels, independent of outer viewport scale. */

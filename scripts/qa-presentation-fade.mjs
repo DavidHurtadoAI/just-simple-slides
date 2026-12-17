@@ -41,7 +41,7 @@ try {
   const trust = page.getByRole('button', { name: 'Confiar en el autor y activar complementos', exact: true });
   if (await trust.count()) { await trust.click(); await page.waitForFunction(() => app.plugins.plugins['just-simple-slides']); }
   await page.evaluate(async ({ fixture, version }) => {
-    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/Development/just-simple-slides/qa/vault') throw Error('Not test vault');
+    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/@Nexus-dev') throw Error('Not test vault');
     await new Promise(resolve => app.workspace.onLayoutReady(resolve));
     for (const type of ['just-simple-slides', 'markdown']) for (const leaf of app.workspace.getLeavesOfType(type)) {
       if (leaf.view.file) await leaf.view.save(); await leaf.setViewState({ type: 'empty', state: {} });
@@ -153,7 +153,7 @@ try {
     const v = jssFadeLeaf.view; return !v.player && v.index === 3 && v.editor.state.doc.toString().includes('PRIVATE_FADE_NOTES_4') && v.editor.dom.ownerDocument === v.contentEl.ownerDocument;
   }));
   await page.evaluate(async () => { await jssFadeLeaf.view.save(); });
-  check('presentation leaves the Markdown unchanged byte for byte', await readFile('qa/vault/Presentation fade QA.md', 'utf8') === fixture);
+  check('presentation leaves the Markdown unchanged byte for byte', await readFile('../../@Nexus-dev/Presentation fade QA.md', 'utf8') === fixture);
   check('no presentation runtime errors', errors.length === 0);
   await writeFile('qa/presentation-fade-results.json', JSON.stringify({ pass: true, version, checks, samples, errors }, null, 2));
 } catch (error) {

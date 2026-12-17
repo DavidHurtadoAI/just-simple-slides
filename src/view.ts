@@ -14,6 +14,7 @@ import { normalizeHeadings } from './headings';
 import { HeadingModal } from './heading-modal';
 import { changeHeading, headingSlots, headingValue, type HeadingRole } from './slide-headings';
 import { pdfRuntime, saveUniquePdf, waitForDeckMedia } from './export-pdf';
+import { revealBlocks, toggleRevealStep } from './reveal';
 
 export const VIEW_TYPE = 'just-simple-slides';
 const activePdfExports = new WeakSet<App>();
@@ -302,6 +303,8 @@ export class SlidesView extends TextFileView {
     const stageHeader = main.createDiv({ cls: 'jss-stage-header' });
     stageHeader.createSpan({ text: 'Slide preview' });
     this.density = stageHeader.createSpan({ cls: 'jss-density', attr: { role: 'status' } });
+    const revealButton = this.button(stageHeader, 'list-ordered', 'Reveal steps', () => this.revealMenu(revealButton), 'Reveal steps');
+    revealButton.setAttribute('aria-haspopup', 'menu');
     const headingButton = this.button(stageHeader, 'pencil', 'Edit title or subtitle', () => this.headingMenu(headingButton));
     headingButton.setAttribute('aria-haspopup', 'menu');
     this.stage = main.createDiv({ cls: 'jss-stage', attr: { tabindex: '0', role: 'region', 'aria-label': 'Slide preview' } });
@@ -441,6 +444,35 @@ export class SlidesView extends TextFileView {
     else for (const [index, role] of (['title', 'subtitle'] as const).entries()) {
       menu.addItem(item => item.setTitle(`${slots[index]?.heading ? 'Edit' : 'Add'} ${role}`)
         .setIcon(index ? 'heading-3' : 'heading-2').onClick(() => this.editHeading(role)));
+    }
+    const rect = button.getBoundingClientRect();
+    menu.showAtPosition({ x: rect.left, y: rect.bottom }, button.ownerDocument);
+  }
+
+  private revealMenu(button: HTMLElement): void {
+    if (!this.isFileLoaded() || this.sorter || this.player) return;
+    const slide = this.deck.slides[this.index]!;
+    const blocks = revealBlocks(slide.markdown);
+    if (!blocks.length) {
+      new Notice('Add slide content before creating a reveal step.');
+      return;
+    }
+    const menu = new Menu().setUseNativeMenu(false);
+    for (const block of blocks) {
+      const remove = block.markers.length > 0;
+      menu.addItem(item => item.setTitle(`${remove ? 'Remove' : 'Add'} step before ${block.label}`)
+        .setIcon(remove ? 'minus' : 'plus').onClick(() => {
+          if (!this.isFileLoaded() || this.deck.slides[this.index] !== slide) return;
+          const markdown = toggleRevealStep(slide.markdown, block, this.deck.eol);
+          this.closeHeadingDraft(false);
+          this.history.record(this.snapshot());
+          this.source = replaceSlide(this.source, slide, markdown);
+          this.deck = parseDeck(this.source);
+          this.loadEditor();
+          this.commitChange();
+          this.refresh(true);
+          this.focusPreview();
+        }));
     }
     const rect = button.getBoundingClientRect();
     menu.showAtPosition({ x: rect.left, y: rect.bottom }, button.ownerDocument);
@@ -1064,6 +1096,9 @@ class Presentation extends Component {
   private scope: Scope;
   private scopePushed = false;
   private sequence = 0;
+  private renderedSequence = 0;
+  private step = 0;
+  private lastStep = 0;
   private document: Document;
 
   constructor(private view: SlidesView, private deck: Deck, private index: number, private done: () => void) {
@@ -1073,7 +1108,7 @@ class Presentation extends Component {
     for (const key of ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter']) this.scope.register([], key, () => { this.go(1); return false; });
     for (const key of ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace']) this.scope.register([], key, () => { this.go(-1); return false; });
     this.scope.register([], 'Home', () => { this.show(0); return false; });
-    this.scope.register([], 'End', () => { this.show(this.deck.slides.length - 1); return false; });
+    this.scope.register([], 'End', () => { this.show(this.deck.slides.length - 1, 'last'); return false; });
     this.scope.register([], 'Escape', () => { this.stop(); return false; });
   }
 
@@ -1131,26 +1166,62 @@ class Presentation extends Component {
     button.addEventListener('click', action);
     return button;
   }
-  private go(direction: number): void { this.show(this.index + direction); }
-  private show(index: number): void {
+  private go(direction: -1 | 1): void {
+    if (this.stopped) return;
+    const step = this.step + direction;
+    if (step >= 0 && step <= this.lastStep) this.setStep(step, direction > 0);
+    else {
+      const index = this.index + direction;
+      if (this.deck.slides[index]) this.show(index, direction > 0 ? 'first' : 'last');
+    }
+  }
+
+  private setStep(step: number, animate = false): void {
+    if (step === this.step) return;
+    this.step = step;
+    if (this.renderedSequence === this.sequence) this.surface.showStep(step, animate);
+    this.updateControls();
+  }
+
+  private show(index: number, entry: 'first' | 'last' = 'first'): void {
     if (this.stopped) return;
     const next = Math.max(0, Math.min(index, this.deck.slides.length - 1));
-    if (next === this.index && this.sequence) return;
+    if (next === this.index && this.sequence) {
+      this.setStep(entry === 'first' ? 0 : this.lastStep);
+      return;
+    }
     this.index = next;
     const slide = this.deck.slides[this.index]!;
+    const blocks = slide.markdown.includes('just-simple-slides:step') ? revealBlocks(slide.markdown) : [];
+    this.lastStep = blocks.filter(block => block.markers.length).length;
+    this.step = entry === 'first' ? 0 : this.lastStep;
     const sequence = ++this.sequence;
-    this.counter.setText(`${this.index + 1} / ${this.deck.slides.length}`);
-    this.progress.style.setProperty('--jss-progress', String((this.index + 1) / this.deck.slides.length));
-    this.progress.setAttribute('aria-valuenow', String(this.index + 1));
-    this.progress.setAttribute('aria-valuetext', `Slide ${this.index + 1} of ${this.deck.slides.length}`);
-    this.previous.disabled = this.index === 0;
-    this.next.disabled = this.index === this.deck.slides.length - 1;
-    void this.surface.render(slide.markdown, this.view.file?.path ?? '', 'fade').then(() => {
-      if (!this.stopped && sequence === this.sequence) this.root.setAttribute('aria-label', `Slide ${this.index + 1}: ${slide.title}`);
+    this.updateControls();
+    const reveal = this.lastStep ? { blocks, currentStep: () => this.step } : undefined;
+    void this.surface.render(slide.markdown, this.view.file?.path ?? '', 'fade', reveal).then(() => {
+      if (this.stopped || sequence !== this.sequence) return;
+      this.renderedSequence = sequence;
+      this.root.setAttribute('aria-label', `Slide ${this.index + 1}: ${slide.title}`);
     }).catch(error => {
       if (this.stopped || sequence !== this.sequence) return;
       console.error('Just Simple Slides:', error); new Notice('Could not render this slide.');
     });
+  }
+
+  private updateControls(): void {
+    const current = this.index + 1;
+    const count = this.deck.slides.length;
+    const stepLabel = this.lastStep ? ` · Step ${this.step + 1} / ${this.lastStep + 1}` : '';
+    this.counter.setText(`${current} / ${count}${stepLabel}`);
+    this.progress.style.setProperty('--jss-progress', String(current / count));
+    this.progress.setAttribute('aria-valuenow', String(current));
+    this.progress.setAttribute('aria-valuetext', `Slide ${current} of ${count}`);
+    this.previous.title = this.step > 0 ? 'Previous step' : 'Previous slide';
+    this.next.title = this.step < this.lastStep ? 'Next step' : 'Next slide';
+    this.previous.setAttribute('aria-label', this.previous.title);
+    this.next.setAttribute('aria-label', this.next.title);
+    this.previous.disabled = this.index === 0 && this.step === 0;
+    this.next.disabled = current === count && this.step === this.lastStep;
   }
   refit(): void { this.surface?.scheduleFit(); }
   stop(): void {

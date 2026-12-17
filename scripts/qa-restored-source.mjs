@@ -8,7 +8,7 @@ const page = browser.contexts()[0].pages().find(p => p.url().includes('index.htm
 try {
   await page.waitForFunction(version => app.plugins.plugins['just-simple-slides']?.manifest.version === version, version);
   const before = await page.evaluate(async () => {
-    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/Development/just-simple-slides/qa/vault') throw Error('Not test vault');
+    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/@Nexus-dev') throw Error('Not test vault');
     await new Promise(resolve => app.workspace.onLayoutReady(resolve));
     globalThis.jssSmokeSlides = app.workspace.getLeavesOfType('just-simple-slides')[0];
     await jssSmokeSlides.loadIfDeferred();

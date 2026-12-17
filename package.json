@@ -14,7 +14,7 @@
     "build": "tsc --noEmit && node esbuild.config.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "check": "npm run lint && npm test && npm run build && node scripts/package.mjs",
-    "install:test": "node scripts/install.mjs ../..",
+    "install:test": "node scripts/install.mjs ../../@Nexus-dev",
     "lint": "eslint src --max-warnings 0 && node scripts/check-css.mjs"
   },
   "devDependencies": {
