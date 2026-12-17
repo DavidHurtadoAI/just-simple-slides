@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+**Highlight: zoom in on an image or diagram.** Open **Highlight** next to Reveal steps and pick an image, figure or diagram; a small zoom icon marks it in the slide preview. While presenting, click or tap it to bring it to the center, large, over the slide with a quick animation, and click again to put it back. Next and Previous include each highlight in the slide's sequence: zoom in, zoom out, continue, also together with reveal steps. A highlight is one invisible `<!-- just-simple-slides:highlight -->` comment. Also as the `highlight` command and `obsidian just-simple-slides:highlight`.
+
+**Smaller titles.** Slide titles go down to 48 px (from 56 px); subtitles stay at 34 px.
+
+**Clearer menus.** Reveal steps and Highlight menus show block names without Markdown symbols like `**`.
+
 ## 0.3.2
 
 **Smaller titles.** Slide titles are smaller (56 px instead of 74 px on the 1600 × 900 slide) and subtitles too (34 px instead of 38 px). Titles no longer dominate the slide, and the content gets more room. Applies to the editor, presentation mode and PDF.

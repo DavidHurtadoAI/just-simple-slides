@@ -12,7 +12,7 @@ Markdown is the perfect format for content: plain text, easy to edit, easy to re
 
 **Just Simple Slides fills that gap.** See the slides, reorder the story, and keep private notes below the preview. Make small title/subtitle changes directly in the slide editor; edit the full content in Obsidian's native Markdown editor, which stays open in its own tab. Both views share the same ordinary Markdown file. The layout is automatic: [you take care of the story](#you-take-care-of-the-story-the-plugin-takes-care-of-the-layout).
 
-[Download the latest release](https://github.com/DavidHurtadoAI/just-simple-slides/releases/latest) · [Installation](#installation) · [Light or dark](#light-or-dark-your-theme-decides) · [Reveal steps](#reveal-one-idea-at-a-time) · [Sections](#sections) · [Slide sorter](#see-the-whole-presentation) · [Edit titles](#edit-titles-and-subtitles) · [Markdown format](#markdown-format) · [Mermaid diagrams](#mermaid-diagrams)
+[Download the latest release](https://github.com/DavidHurtadoAI/just-simple-slides/releases/latest) · [Installation](#installation) · [Light or dark](#light-or-dark-your-theme-decides) · [Reveal steps](#reveal-one-idea-at-a-time) · [Zoom](#zoom-in-on-an-image-or-diagram) · [Sections](#sections) · [Slide sorter](#see-the-whole-presentation) · [Edit titles](#edit-titles-and-subtitles) · [Markdown format](#markdown-format) · [Mermaid diagrams](#mermaid-diagrams)
 
 ![The slide editor: sections and thumbnails on the left, the slide preview with numbered reveal steps, and private notes below](assets/editor-light.png)
 
@@ -25,6 +25,7 @@ When you build a presentation, your time should go to the message: what you want
 That one decision is what makes the rest possible:
 
 - **Reveal one idea at a time.** Because you only think about content, building the story step by step is just a matter of saying which block comes next. [See how](#reveal-one-idea-at-a-time).
+- **Zoom in on what you are talking about.** Mark an image or a diagram as highlighted and, while presenting, one click brings it to the center, large. [See how](#zoom-in-on-an-image-or-diagram).
 - **Your Obsidian theme is the design.** Because slides have no design of their own, they take the colors, fonts and background of your theme, in light or in dark mode. [See it](#light-or-dark-your-theme-decides).
 
 ## Light or dark? Your theme decides
@@ -68,6 +69,17 @@ In Markdown, a step is one invisible comment on its own line between blocks. It 
 ```
 
 For a before-and-after comparison, use two `> [!slide-figure]` callouts with a short title, one image and a short caption each. They share the media grid, so each caption stays with its image when you reveal the second figure.
+
+## Zoom in on an image or diagram
+
+A slide often has text on one side and a picture on the other. When you get to the picture, you want everyone looking at it, at full size.
+
+Select a slide and open **Highlight**, next to **Reveal steps**. Choose an image, a gallery image, a figure or a diagram. In the slide preview, a small zoom icon marks it. While presenting:
+
+- **Click or tap it** and it moves to the center of the screen, large, over the rest of the slide, with a quick, subtle animation. Click again and it goes back to its place.
+- **Or just press Next.** The highlight is part of the slide's sequence: Next zooms in, Next again puts it back, then the presentation continues. It works together with reveal steps, in the order of the slide.
+
+Only the blocks you choose zoom, so a click anywhere else still means "next". A highlight is one invisible `<!-- just-simple-slides:highlight -->` comment before the image or diagram.
 
 ## Start here
 
@@ -290,7 +302,7 @@ A subtle **2px progress bar** along the bottom shows your position in the deck. 
 
 ## Commands and Obsidian CLI
 
-Every button and menu has a command, so you can use the command palette or assign hotkeys: add, duplicate, delete and move slides, go to the next, previous, first or last slide, start, remove or move sections, edit the title or subtitle, reveal steps, create slide notes, Slide sorter, Edit source, Normalize headings and Export. They act on the selected slide of the open presentation.
+Every button and menu has a command, so you can use the command palette or assign hotkeys: add, duplicate, delete and move slides, go to the next, previous, first or last slide, start, remove or move sections, edit the title or subtitle, reveal steps, highlight, create slide notes, Slide sorter, Edit source, Normalize headings and Export. They act on the selected slide of the open presentation.
 
 With the [Obsidian CLI](https://help.obsidian.md/cli) (Obsidian 1.12.2 or later) you can also edit a presentation without opening it. These commands change the Markdown note directly, the same way the buttons do. Slides and sections are numbered from 1. Pass `file=<name>` or `path=<path>`; without them the active note is used.
 
@@ -315,6 +327,7 @@ obsidian just-simple-slides:present file="My talk" slide=1
 | `:section` `slide=<n>` `name=<name>` | Start a section at a slide, or rename it |
 | `:rename-section`, `:remove-section`, `:move-section` `section=<n>` | Rename, remove (keeping slides) or move (`to=<n>`) a whole section |
 | `:steps`, `:step` `slide=<n>` `block=<n>` | List blocks, or add/remove a reveal step |
+| `:highlight` `slide=<n>` `block=<n>` | Turn zoom on click on or off for an image or diagram |
 | `:open`, `:present` `slide=<n>` | Open the slides, or start presenting |
 | `:export` | Export to PDF (desktop) |
 

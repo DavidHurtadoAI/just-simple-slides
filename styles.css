@@ -119,12 +119,20 @@
 .jss-slide .jss-step-pending { visibility: hidden; opacity: 0; pointer-events: none; }
 .jss-step-badges { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .jss-step-badge { position: absolute; box-sizing: border-box; min-width: 36px; height: 36px; padding: 0 9px; border-radius: 18px; background: var(--interactive-accent); color: var(--text-on-accent); font-family: var(--font-interface); font-size: 21px; font-weight: 700; line-height: 36px; text-align: center; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
+.jss-step-badge.jss-zoom-badge { display: flex; align-items: center; justify-content: center; padding: 0; width: 36px; }
+.jss-zoom-badge svg { width: 20px; height: 20px; }
+.jss-presentation .jss-zoomable { cursor: zoom-in; }
+.jss-zoom-layer { position: absolute; inset: 0; z-index: 3; cursor: zoom-out; }
+.jss-zoom-backdrop { position: absolute; inset: 0; background: color-mix(in srgb, var(--background-primary) 92%, transparent); }
+.jss-zoom-clone { position: absolute; box-sizing: border-box; margin: 0; transform-origin: 0 0; }
+.jss-slide.markdown-rendered .jss-zoom-clone img { display: block; width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--radius-m); }
+.jss-zoom-source { visibility: hidden; }
 /* Also covers callouts introduced later by asynchronous Markdown postprocessors. */
 .jss-slide.markdown-rendered .callout[data-callout="slide" i] { display: none; }
 .jss-slide-header { flex: 0 0 auto; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
 .jss-title-region, .jss-subtitle-region { position: relative; width: 100%; overflow: hidden; }
 .jss-fit-content { position: absolute; top: 0; left: 0; transform-origin: top left; display: flow-root; overflow-wrap: anywhere; }
-.jss-slide.markdown-rendered .jss-slide-header .jss-title { font-family: var(--h1-font, var(--font-text)); font-size: 56px; font-weight: var(--h1-weight, 700); line-height: 1.12; letter-spacing: -0.025em; margin: 0; padding: 0; border: none; color: var(--h1-color, var(--text-normal)); }
+.jss-slide.markdown-rendered .jss-slide-header .jss-title { font-family: var(--h1-font, var(--font-text)); font-size: 48px; font-weight: var(--h1-weight, 700); line-height: 1.12; letter-spacing: -0.025em; margin: 0; padding: 0; border: none; color: var(--h1-color, var(--text-normal)); }
 .jss-slide.markdown-rendered .jss-slide-header .jss-subtitle { font-family: var(--h2-font, var(--font-text)); font-size: 34px; font-weight: var(--h2-weight, 500); line-height: 1.25; margin: 0; padding: 0; border: none; color: var(--text-muted); }
 .jss-slide-body { display: flex; flex: 1; min-height: 0; min-width: 0; gap: 68px; align-items: stretch; }
 .jss-text-region { position: relative; min-width: 0; flex: 1 1 52%; overflow: hidden; }

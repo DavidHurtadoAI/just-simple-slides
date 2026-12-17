@@ -1,5 +1,5 @@
 import { addSlide, deckSections, deleteSlide, markSection, moveSectionTo, moveSlideTo, parseDeck, proposeSectionName, replaceSlide, type Deck } from './deck.ts';
-import { revealBlocks, toggleRevealStep } from './reveal.ts';
+import { revealBlocks, toggleHighlight, toggleRevealStep } from './reveal.ts';
 import { changeHeading, headingValue } from './slide-headings.ts';
 
 /**
@@ -28,6 +28,7 @@ export const CLI_EDITS: CliEdit[] = [
   { action: 'remove-section', description: 'Remove a section and keep its slides', flags: { section: sectionFlag } },
   { action: 'move-section', description: 'Move a whole section, with its slides, to a new position', flags: { section: sectionFlag, to: { value: '<n>', description: 'New position, from 1', required: true } } },
   { action: 'steps', description: 'List the blocks of a slide and which ones start a reveal step', flags: { slide: slideFlag() } },
+  { action: 'highlight', description: 'Turn on or off zoom on click for an image or diagram of a slide', flags: { slide: slideFlag(), block: { value: '<n>', description: 'Block number, from 1 (see steps)', required: true } } },
   { action: 'step', description: 'Add or remove a reveal step before a block of a slide', flags: { slide: slideFlag(), block: { value: '<n>', description: 'Block number, from 1 (see steps)', required: true } } },
 ];
 
@@ -142,7 +143,7 @@ export function runCliEdit(action: string, source: string, params: CliParams): C
       const index = number(params, 'slide', count);
       const blocks = revealBlocks(deck.slides[index]!.markdown);
       return { source, slide: index + 1, output: blocks.length
-        ? blocks.map((block, i) => `${i + 1}. ${block.markers.length ? '[step] ' : ''}${block.label}`).join('\n')
+        ? blocks.map((block, i) => `${i + 1}. ${block.markers.length ? '[step] ' : ''}${block.highlights.length ? '[highlight] ' : ''}${block.label}`).join('\n')
         : 'This slide has no blocks to reveal.' };
     }
     case 'step': {
@@ -154,6 +155,17 @@ export function runCliEdit(action: string, source: string, params: CliParams): C
       const markdown = toggleRevealStep(slide.markdown, block, deck.eol);
       return { source: replaceSlide(source, slide, markdown), slide: index + 1,
         output: `${block.markers.length ? 'Removed the step before' : 'Added a step before'} "${block.label}" on slide ${index + 1}.` };
+    }
+    case 'highlight': {
+      const index = number(params, 'slide', count);
+      const slide = deck.slides[index]!;
+      const blocks = revealBlocks(slide.markdown);
+      if (!blocks.length) throw new CliError('This slide has no blocks.');
+      const block = blocks[number(params, 'block', blocks.length)]!;
+      if (!block.media && !block.highlights.length) throw new CliError(`"${block.label}" is not an image or a diagram.`);
+      const markdown = toggleHighlight(slide.markdown, block, deck.eol);
+      return { source: replaceSlide(source, slide, markdown), slide: index + 1,
+        output: `${block.highlights.length ? 'Stopped highlighting' : 'Highlighted'} "${block.label}" on slide ${index + 1}.` };
     }
     default: throw new CliError(`Unknown action: ${action}.`);
   }

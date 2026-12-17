@@ -40,3 +40,28 @@ test('a captioned figure is listed by title and reveals as a single block', () =
   const markdown = `## A comparison\n\n> [!slide-figure] Before\n> ![[before.png]]\n\n${marker}\n\n> [!slide-figure] After\n> ![[after.png]]\n>\n> Caption`;
   assert.deepEqual(revealBlocks(markdown).map(block => [block.label, block.markers.length]), [['Before', 0], ['After', 1]]);
 });
+
+test('images and diagrams can be highlighted; text cannot', async () => {
+  const { revealBlocks, toggleHighlight } = await import('../src/reveal.ts');
+  const markdown = '## T\n\nSome **text**\n\n![[a.png]]\n\n```mermaid\ngraph LR\nA-->B\n```\n';
+  const blocks = revealBlocks(markdown);
+  assert.deepEqual(blocks.map(block => [block.label, block.media]), [['Some text', false], ['a.png', true], ['Diagram', true]]);
+  assert.equal(toggleHighlight(markdown, blocks[0], '\n'), markdown);
+  const on = toggleHighlight(markdown, blocks[1], '\n');
+  assert.ok(on.includes('<!-- just-simple-slides:highlight -->\n\n![[a.png]]'));
+  const again = revealBlocks(on);
+  assert.equal(again[1].highlights.length, 1);
+  assert.equal(again[1].markers.length, 0);
+  assert.equal(toggleHighlight(on, again[1], '\n'), markdown);
+});
+
+test('a step and a highlight can mark the same image', async () => {
+  const { revealBlocks, toggleHighlight, toggleRevealStep, prepareRevealSteps } = await import('../src/reveal.ts');
+  let markdown = 'Intro\n\n![[a.png]]\n';
+  markdown = toggleRevealStep(markdown, revealBlocks(markdown)[1], '\n');
+  markdown = toggleHighlight(markdown, revealBlocks(markdown)[1], '\n');
+  const block = revealBlocks(markdown)[1];
+  assert.deepEqual([block.markers.length, block.highlights.length], [1, 1]);
+  const prepared = prepareRevealSteps(markdown, revealBlocks(markdown), 'tok');
+  assert.equal(prepared, 'Intro\n\n<div data-jss-step="tok-1"></div>\n\n<div data-jss-highlight="tok"></div>\n\n![[a.png]]\n');
+});

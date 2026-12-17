@@ -218,6 +218,7 @@ const VIEW_COMMANDS: [string, string, string, ViewCommand][] = [
   ['edit-title', 'Edit slide title', 'heading-2', 'title'],
   ['edit-subtitle', 'Edit slide subtitle', 'heading-3', 'subtitle'],
   ['reveal-steps', 'Reveal steps…', 'list-ordered', 'reveal'],
+  ['highlight', 'Highlight an image or diagram…', 'maximize-2', 'highlight'],
   ['create-slide-notes', 'Create slide notes', 'sticky-note', 'notes'],
   ['toggle-sorter', 'Toggle slide sorter', 'layout-grid', 'sorter'],
   ['edit-source', 'Edit slide in Markdown source', 'file-text', 'source'],
