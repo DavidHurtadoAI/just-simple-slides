@@ -516,20 +516,25 @@ export class SlidesView extends TextFileView {
     this.history.breakGroup();
     const markdown = this.deck.slides[this.index]!.markdown;
     const owner = this.addChild(new Component());
+    // A small dialog over the preview; the field looks like the heading it edits.
     const form = this.stage.createEl('form', { cls: 'jss-heading-editor', attr: { 'aria-label': `Edit slide ${role}` } });
     owner.register(() => form.remove());
-    const label = form.createEl('label', { cls: 'jss-heading-field' });
-    label.createSpan({ text: role === 'title' ? 'Title' : 'Subtitle' });
-    const input = label.createEl('input', { cls: 'jss-heading-input', type: 'text', attr: { 'aria-label': `Slide ${role}`, spellcheck: 'true' } });
+    const card = form.createDiv({ cls: 'jss-heading-card', attr: { role: 'dialog', 'aria-label': `Edit slide ${role}` } });
+    const label = card.createEl('label', { cls: 'jss-heading-field' });
+    label.createSpan({ cls: 'jss-heading-caption', text: role === 'title' ? 'Slide title' : 'Slide subtitle' });
+    const input = label.createEl('input', { cls: `jss-heading-input jss-heading-input-${role}`, type: 'text',
+      attr: { 'aria-label': `Slide ${role}`, spellcheck: 'true', placeholder: role === 'title' ? 'Title' : 'Subtitle' } });
     input.value = headingValue(markdown, role);
-    const actions = form.createDiv({ cls: 'jss-heading-actions' });
-    this.button(actions, 'check', `Save ${role}`, () => this.applyHeadingDraft());
-    const remove = this.button(actions, 'trash-2', `Remove ${role}`, () => this.applyHeadingDraft(true));
-    remove.disabled = !headingSlots(markdown)[role === 'title' ? 0 : 1]?.heading;
-    this.button(actions, 'x', 'Cancel heading edit', () => this.closeHeadingDraft());
-    form.createSpan({ cls: 'jss-heading-hint', text: 'Enter to save · Esc to cancel' });
-    const status = form.createSpan({ cls: 'jss-heading-status', attr: { role: 'status' } });
+    const footer = card.createDiv({ cls: 'jss-heading-footer' });
+    const status = footer.createSpan({ cls: 'jss-heading-status', attr: { role: 'status' } });
     status.hidden = true;
+    footer.createSpan({ cls: 'jss-heading-hint', text: 'Enter to save · Esc to cancel' });
+    const actions = footer.createDiv({ cls: 'jss-heading-actions' });
+    const remove = this.button(actions, 'trash-2', `Remove ${role}`, () => this.applyHeadingDraft(true), 'Remove', 'jss-heading-remove');
+    remove.disabled = !headingSlots(markdown)[role === 'title' ? 0 : 1]?.heading;
+    this.button(actions, 'x', 'Cancel heading edit', () => this.closeHeadingDraft(), 'Cancel');
+    this.button(actions, 'check', `Save ${role}`, () => this.applyHeadingDraft(), 'Save', 'mod-cta');
+    owner.registerDomEvent(form, 'pointerdown', event => { if (event.target === form) { event.preventDefault(); this.closeHeadingDraft(); } });
     this.headingDraft = { owner, form, input, status, source: this.source, index: this.index, file: this.file, role };
     owner.registerDomEvent(form, 'submit', event => { event.preventDefault(); this.applyHeadingDraft(); });
     owner.registerDomEvent(form, 'keydown', event => {
