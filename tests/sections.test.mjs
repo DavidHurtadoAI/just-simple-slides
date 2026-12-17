@@ -106,3 +106,11 @@ test('CRLF files keep CRLF markers', () => {
   assert.ok(marked.includes(`${mark('Two')}\r\n\r\n## Two`));
   assert.ok(!/[^\r]\n/.test(marked));
 });
+
+test('a section marker is not a reveal step or a revealed block', async () => {
+  const { revealBlocks } = await import('../src/reveal.ts');
+  const slide = `\n${mark('Intro')}\n\n## Title\n\nFirst\n\n<!-- just-simple-slides:step -->\n\nSecond\n`;
+  const blocks = revealBlocks(slide);
+  assert.deepEqual(blocks.map(block => block.label), ['First', 'Second']);
+  assert.deepEqual(blocks.map(block => block.markers.length), [0, 1]);
+});
