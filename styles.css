@@ -183,8 +183,11 @@
 .jss-player-controls:hover, .jss-player-controls:focus-within { opacity: 1; }
 .jss-player-counter { min-width: 64px; text-align: center; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .jss-player-controls button:disabled { opacity: 0.3; cursor: default; }
-.jss-player-progress { position: absolute; bottom: 0; left: 0; width: 100%; height: 2px; background: var(--background-modifier-border); opacity: 0.45; pointer-events: none; }
-.jss-player-progress-fill { width: 100%; height: 100%; background: var(--interactive-accent); transform: scaleX(var(--jss-progress, 0)); transform-origin: left; transition: transform 700ms ease-in-out; }
+.jss-player-progress { position: absolute; bottom: 0; left: 0; right: 0; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 9px; padding: 0 10px 4px; pointer-events: none; }
+.jss-player-tick { flex: 1 1 0; min-width: 2px; max-width: 64px; height: 3px; border-radius: 2px; background: var(--background-modifier-border); opacity: 0.7; transition: background-color 300ms ease, opacity 300ms ease, height 300ms ease; }
+.jss-player-tick.is-section-start { margin-left: 9px; }
+.jss-player-tick.is-past { background: var(--text-faint); opacity: 0.45; }
+.jss-player-tick.is-current { height: 5px; background: var(--interactive-accent); opacity: 1; }
 @media (max-width: 700px) {
   .jss-toolbar { padding: 8px 10px; gap: 6px; }
   .jss-rail { padding: 6px; }
@@ -208,7 +211,7 @@
   .jss-sorter-zoom > span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .jss-player-controls, .jss-player-progress-fill { transition: none; }
+  .jss-player-controls, .jss-player-tick { transition: none; }
 }
 
 /* Measure off-screen at full slide size, including theme fonts and media. */

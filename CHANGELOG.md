@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+**Progress marks.** While presenting, a row of small, quiet marks at the bottom of the screen shows the whole presentation: one per slide, with a wider gap between sections. Past slides are a little darker and the current slide is in your theme's accent color, so you can see at a glance where you are and how much is left.
+
+**Calmer highlight.** The highlight zoom animation is twice as slow (0.64 s), smoother to follow.
+
 ## 0.4.0
 
 **Highlight: zoom in on an image or diagram.** Open **Highlight** next to Reveal steps and pick an image, figure or diagram; a small zoom icon marks it in the slide preview. While presenting, click or tap it to bring it to the center, large, over the slide with a quick animation, and click again to put it back. Next and Previous include each highlight in the slide's sequence: zoom in, zoom out, continue, also together with reveal steps. A highlight is one invisible `<!-- just-simple-slides:highlight -->` comment. Also as the `highlight` command and `obsidian just-simple-slides:highlight`.

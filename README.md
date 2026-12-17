@@ -298,7 +298,7 @@ Slides use a **0.70-second Fade**: the next slide dissolves over the previous on
 
 Slides with [reveal steps](#reveal-one-idea-at-a-time) show one group per advance before moving on.
 
-A subtle **2px progress bar** along the bottom shows your position in the deck. It fills smoothly as you advance and moves back when you revisit a slide, reaching full width on the last slide. It uses your theme's accent at low opacity and follows reduced motion. Progress is based on slide position, not elapsed time.
+A row of quiet **progress marks** along the bottom shows the whole deck: one small gray mark per slide, with a wider gap between sections. Slides you have passed are a little darker, and the current one uses your theme's accent color, so you can see at a glance where you are and how much is left without it drawing attention.
 
 ## Commands and Obsidian CLI
 

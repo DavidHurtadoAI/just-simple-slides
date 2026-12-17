@@ -1365,6 +1365,7 @@ class Presentation extends Component {
   private surface!: SlideSurface;
   private counter!: HTMLElement;
   private progress!: HTMLElement;
+  private ticks: HTMLElement[] = [];
   private previous!: HTMLButtonElement;
   private next!: HTMLButtonElement;
   private ownsFullscreen = false;
@@ -1409,7 +1410,10 @@ class Presentation extends Component {
       role: 'progressbar', 'aria-label': 'Presentation progress', 'aria-valuemin': '0',
       'aria-valuemax': String(this.deck.slides.length),
     } });
-    this.progress.createDiv({ cls: 'jss-player-progress-fill' });
+    // One quiet mark per slide; the current one in the accent color. A wider gap separates sections.
+    this.ticks = this.deck.slides.map((slide, i) => this.progress.createDiv({
+      cls: `jss-player-tick${i > 0 && slide.section !== undefined ? ' is-section-start' : ''}`,
+    }));
     this.registerDomEvent(this.root, 'click', event => {
       if ((event.target as HTMLElement).closest('a, button, input, video, audio, iframe')) return;
       if (this.renderedSequence === this.sequence) {
@@ -1549,7 +1553,10 @@ class Presentation extends Component {
     const count = this.deck.slides.length;
     const stepLabel = this.lastStep ? ` · Step ${this.step + 1} / ${this.lastStep + 1}` : '';
     this.counter.setText(`${current} / ${count}${stepLabel}`);
-    this.progress.style.setProperty('--jss-progress', String(current / count));
+    this.ticks.forEach((tick, i) => {
+      tick.toggleClass('is-current', i === this.index);
+      tick.toggleClass('is-past', i < this.index);
+    });
     this.progress.setAttribute('aria-valuenow', String(current));
     this.progress.setAttribute('aria-valuetext', `Slide ${current} of ${count}`);
     const atStart = this.timeline ? this.position === 0 : this.step === 0;
