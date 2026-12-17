@@ -314,10 +314,10 @@ export class SlideSurface extends Component {
     const frame = canvas.getBoundingClientRect();
     const scale = frame.width / SLIDE_WIDTH;
     if (!scale) return;
-    const rect = part.element.getBoundingClientRect();
-    const box = { left: (rect.left - frame.left) / scale, top: (rect.top - frame.top) / scale, width: rect.width / scale, height: rect.height / scale };
+    const toSlide = (rect: DOMRect): Box => ({ left: (rect.left - frame.left) / scale, top: (rect.top - frame.top) / scale, width: rect.width / scale, height: rect.height / scale });
+    const box = toSlide(part.element.getBoundingClientRect());
     if (!box.width || !box.height) return;
-    const visible = visibleBox(part.element, box);
+    const visible = visibleBox(part.element, toSlide);
     // The largest size that fits 90% of the slide, centered.
     const k = Math.min(SLIDE_WIDTH * 0.9 / visible.width, SLIDE_HEIGHT * 0.9 / visible.height);
     const x = (SLIDE_WIDTH - visible.width * k) / 2 - box.left - k * (visible.left - box.left);
@@ -346,11 +346,13 @@ export class SlideSurface extends Component {
     const frame = canvas.getBoundingClientRect();
     const scale = frame.width / SLIDE_WIDTH;
     if (!scale) return;
+    const toSlide = (rect: DOMRect): Box => ({ left: (rect.left - frame.left) / scale, top: (rect.top - frame.top) / scale, width: rect.width / scale, height: rect.height / scale });
     for (const { badge, element, corner } of this.stepBadges) {
-      const rect = element.getBoundingClientRect();
-      const left = corner === 'left' ? (rect.left - frame.left) / scale - 46 : (rect.right - frame.left) / scale - 44;
+      // A zoom icon sits on the top-right corner of the visible image or diagram.
+      const box = corner === 'left' ? toSlide(element.getBoundingClientRect()) : visibleBox(element, toSlide);
+      const left = corner === 'left' ? box.left - 46 : box.left + box.width - 44;
       badge.style.left = `${Math.max(6, Math.min(SLIDE_WIDTH - 42, left))}px`;
-      badge.style.top = `${Math.max(6, (rect.top - frame.top) / scale + (corner === 'right' ? 8 : 0))}px`;
+      badge.style.top = `${Math.max(6, box.top + (corner === 'right' ? 8 : 0))}px`;
     }
   }
 
@@ -451,15 +453,22 @@ export class SlideSurface extends Component {
   }
 }
 
-/** The part of an element its image or diagram actually covers, in slide units. */
-function visibleBox(element: HTMLElement, box: { left: number; top: number; width: number; height: number }): typeof box {
+type Box = { left: number; top: number; width: number; height: number };
+
+/** The part of an element its image or diagram actually covers, in the units of toBox. */
+function visibleBox(element: HTMLElement, toBox: (rect: DOMRect) => Box): Box {
+  const box = toBox(element.getBoundingClientRect());
   // A figure has a caption around its image: zoom the whole figure.
   if (element.matches('.jss-figure-cell')) return box;
   const image = element.querySelector('img');
   const svg = image ? null : element.querySelector('svg');
+  const visual = image ?? svg;
   const aspect = image?.naturalWidth && image.naturalHeight ? image.naturalWidth / image.naturalHeight
     : svg?.viewBox.baseVal?.width && svg.viewBox.baseVal.height ? svg.viewBox.baseVal.width / svg.viewBox.baseVal.height : 0;
-  if (!aspect) return box;
-  const width = Math.min(box.width, box.height * aspect), height = width / aspect;
-  return { left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2, width, height };
+  if (!visual || !aspect) return box;
+  // Images and diagrams keep their shape inside their box (object-fit: contain).
+  const own = toBox(visual.getBoundingClientRect());
+  if (!own.width || !own.height) return box;
+  const width = Math.min(own.width, own.height * aspect), height = width / aspect;
+  return { left: own.left + (own.width - width) / 2, top: own.top + (own.height - height) / 2, width, height };
 }
