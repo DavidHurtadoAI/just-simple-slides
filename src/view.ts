@@ -1298,6 +1298,8 @@ export class SlidesView extends TextFileView {
     for (const thumb of this.thumbnails) this.thumbObserver.observe(thumb.button);
     this.rail.scrollTop = scrollTop;
     this.rail.scrollLeft = scrollLeft;
+    // Follow the selection only when it left the visible part of the rail.
+    this.thumbnails[this.index]?.button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (focused) this.focusThumbnail();
   }
 
