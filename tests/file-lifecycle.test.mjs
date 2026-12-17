@@ -51,10 +51,10 @@ class Plugin {
   constructor(app) { this.app = app; }
   async loadData() { return {}; }
   registerView(type, factory) { this.app.factories.set(type, factory); }
-  registerEvent() {} addRibbonIcon() {} addCommand() {}
+  registerEvent() {} addRibbonIcon() {} addCommand() {} registerCliHandler() {}
 }
 const require = createRequire(import.meta.url);
-const obsidian = { Component, Scope, TFile, TextFileView, MarkdownView, Plugin, Modal: class {}, Setting: class {}, Notice: class {}, MarkdownRenderer: {}, setIcon() {} };
+const obsidian = { Component, Scope, TFile, TextFileView, MarkdownView, Plugin, Modal: class {}, Setting: class {}, Notice: class {}, MarkdownRenderer: {}, setIcon() {}, requireApiVersion: () => true };
 const { outputFiles } = buildSync({
   stdin: { contents: "export {default as SlidesPlugin} from './src/main'; export {SlidesView} from './src/view';", resolveDir: fileURLToPath(new URL('../', import.meta.url)) },
   bundle: true, write: false, format: 'cjs', platform: 'node',

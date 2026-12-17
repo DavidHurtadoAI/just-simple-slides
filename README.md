@@ -10,11 +10,22 @@ PowerPoint is the best tool for slide design. But for developing the content (wr
 
 Markdown is the perfect format for content: plain text, easy to edit, easy to reuse, and yours to keep. What was missing was a visual editor for working with that content as a presentation.
 
-**Just Simple Slides fills that gap.** See the slides, reorder the story, and keep private notes below the preview. Make small title/subtitle changes directly in the slide editor; edit the full content in Obsidian's native Markdown editor, which stays open in its own tab. Both views share the same ordinary Markdown file. The layout adjusts automatically.
+**Just Simple Slides fills that gap.** See the slides, reorder the story, and keep private notes below the preview. Make small title/subtitle changes directly in the slide editor; edit the full content in Obsidian's native Markdown editor, which stays open in its own tab. Both views share the same ordinary Markdown file. The layout is automatic: [you take care of the story](#you-take-care-of-the-story-the-plugin-takes-care-of-the-layout).
 
 [Download the latest release](https://github.com/DavidHurtadoAI/just-simple-slides/releases/latest) · [Installation](#installation) · [Light or dark](#light-or-dark-your-theme-decides) · [Reveal steps](#reveal-one-idea-at-a-time) · [Sections](#sections) · [Slide sorter](#see-the-whole-presentation) · [Edit titles](#edit-titles-and-subtitles) · [Markdown format](#markdown-format) · [Mermaid diagrams](#mermaid-diagrams)
 
 ![The slide editor: sections and thumbnails on the left, the slide preview with numbered reveal steps, and private notes below](assets/editor-light.png)
+
+## You take care of the story. The plugin takes care of the layout.
+
+This is the core principle of Just Simple Slides: **the layout is automatic, on purpose.**
+
+When you build a presentation, your time should go to the message: what you want to say, in what order, and how the story unfolds. Not to moving boxes, aligning images or choosing fonts and colors. So there are no layouts to pick and no positions to adjust. You write ordinary Markdown, and the plugin arranges each slide with a simple, clean automatic layout.
+
+That one decision is what makes the rest possible:
+
+- **Reveal one idea at a time.** Because you only think about content, building the story step by step is just a matter of saying which block comes next. [See how](#reveal-one-idea-at-a-time).
+- **Your Obsidian theme is the design.** Because slides have no design of their own, they take the colors, fonts and background of your theme, in light or in dark mode. [See it](#light-or-dark-your-theme-decides).
 
 ## Light or dark? Your theme decides
 
@@ -263,7 +274,7 @@ Every `[!slide]` callout stays out of the preview, thumbnails, and presentation,
 
 ## Export to PDF
 
-In desktop Obsidian, open a slide deck and click **Export**. The PDF is saved beside the Markdown note with one 16:9 page per slide. Each export uses the current slide content and theme. If the filename is taken, the plugin creates a numbered copy.
+In desktop Obsidian, open a slide deck and click **Export**. The PDF is saved beside the Markdown note with one 16:9 page per slide. Each export uses the current slide content and theme. If the filename is taken, the plugin creates a numbered copy. The PDF is written through Obsidian's vault API, like any other file in your vault.
 
 Local images and diagrams must finish rendering before export. If a resource fails or takes too long, Obsidian shows an error and leaves the note and existing PDFs intact. PDF export is available on desktop. On mobile, you can still edit and present slides.
 
@@ -276,6 +287,38 @@ Slides use a **0.70-second Fade**: the next slide dissolves over the previous on
 Slides with [reveal steps](#reveal-one-idea-at-a-time) show one group per advance before moving on.
 
 A subtle **2px progress bar** along the bottom shows your position in the deck. It fills smoothly as you advance and moves back when you revisit a slide, reaching full width on the last slide. It uses your theme's accent at low opacity and follows reduced motion. Progress is based on slide position, not elapsed time.
+
+## Commands and Obsidian CLI
+
+Every button and menu has a command, so you can use the command palette or assign hotkeys: add, duplicate, delete and move slides, go to the next, previous, first or last slide, start, remove or move sections, edit the title or subtitle, reveal steps, create slide notes, Slide sorter, Edit source, Normalize headings and Export. They act on the selected slide of the open presentation.
+
+With the [Obsidian CLI](https://help.obsidian.md/cli) (Obsidian 1.12.2 or later) you can also edit a presentation without opening it. These commands change the Markdown note directly, the same way the buttons do. Slides and sections are numbered from 1. Pass `file=<name>` or `path=<path>`; without them the active note is used.
+
+```bash
+obsidian just-simple-slides file="My talk"                        # list slides, sections and steps
+obsidian just-simple-slides:add file="My talk" after=2 title="Results"
+obsidian just-simple-slides:move file="My talk" slide=5 to=2
+obsidian just-simple-slides:section file="My talk" slide=4 name="Demo"
+obsidian just-simple-slides:steps file="My talk" slide=3             # numbered blocks of a slide
+obsidian just-simple-slides:step file="My talk" slide=3 block=2      # add or remove a reveal step
+obsidian just-simple-slides:present file="My talk" slide=1
+```
+
+| Command | What it does |
+| --- | --- |
+| `just-simple-slides` or `:list` | List the slides, with sections and reveal steps |
+| `:add` `after=<n>` `title=<text>` | Add a slide (default: at the end) |
+| `:duplicate`, `:delete` `slide=<n>` | Duplicate or delete a slide |
+| `:move` `slide=<n>` `to=<n>` | Move a slide to a new position |
+| `:title`, `:subtitle` `slide=<n>` `text=<text>` or `remove` | Set or remove a title or subtitle |
+| `:sections` | List the sections |
+| `:section` `slide=<n>` `name=<name>` | Start a section at a slide, or rename it |
+| `:rename-section`, `:remove-section`, `:move-section` `section=<n>` | Rename, remove (keeping slides) or move (`to=<n>`) a whole section |
+| `:steps`, `:step` `slide=<n>` `block=<n>` | List blocks, or add/remove a reveal step |
+| `:open`, `:present` `slide=<n>` | Open the slides, or start presenting |
+| `:export` | Export to PDF (desktop) |
+
+Palette commands can also run from the CLI, for example `obsidian command id=just-simple-slides:next-slide`.
 
 ## Your Obsidian theme
 
