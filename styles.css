@@ -111,6 +111,8 @@
 .jss-slide { position: absolute; box-sizing: border-box; width: 1600px; height: 900px; padding: 76px 88px; display: flex; flex-direction: column; gap: 34px; transform-origin: top left; overflow: hidden; background: var(--background-primary); color: var(--text-normal); font-family: var(--font-text); font-size: 34px; line-height: 1.45; text-align: left; contain: layout; }
 .jss-slide.jss-preparing { visibility: hidden; }
 .jss-slide .jss-step-pending { visibility: hidden; opacity: 0; pointer-events: none; }
+.jss-step-badges { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.jss-step-badge { position: absolute; box-sizing: border-box; min-width: 36px; height: 36px; padding: 0 9px; border-radius: 18px; background: var(--interactive-accent); color: var(--text-on-accent); font-family: var(--font-interface); font-size: 21px; font-weight: 700; line-height: 36px; text-align: center; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
 /* Also covers callouts introduced later by asynchronous Markdown postprocessors. */
 .jss-slide.markdown-rendered .callout[data-callout="slide" i] { display: none; }
 .jss-slide-header { flex: 0 0 auto; min-width: 0; display: flex; flex-direction: column; gap: 18px; }

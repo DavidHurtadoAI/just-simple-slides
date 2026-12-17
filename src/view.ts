@@ -316,7 +316,7 @@ export class SlidesView extends TextFileView {
     this.density = stageHeader.createSpan({ cls: 'jss-density', attr: { role: 'status' } });
     const revealButton = this.button(stageHeader, 'list-ordered', 'Reveal steps', () => this.revealMenu(revealButton), 'Reveal steps');
     revealButton.setAttribute('aria-haspopup', 'menu');
-    const headingButton = this.button(stageHeader, 'pencil', 'Edit title or subtitle', () => this.headingMenu(headingButton));
+    const headingButton = this.button(stageHeader, 'pencil', 'Edit title or subtitle', () => this.headingMenu(headingButton), 'Edit title or subtitle');
     headingButton.setAttribute('aria-haspopup', 'menu');
     this.stage = main.createDiv({ cls: 'jss-stage', attr: { tabindex: '0', role: 'region', 'aria-label': 'Slide preview' } });
     this.registerDomEvent(this.stage, 'pointerdown', event => {
@@ -984,7 +984,7 @@ export class SlidesView extends TextFileView {
     if (this.currentPreview !== slide.markdown || rebuild) {
       this.currentPreview = slide.markdown;
       const id = ++this.renderId;
-      void this.surface.render(slide.markdown, this.file?.path ?? '').then(() => {
+      void this.surface.render(slide.markdown, this.file?.path ?? '', 'none', undefined, { stepBadges: true }).then(() => {
         if (id !== this.renderId || this.closed) return;
         this.density.setText(this.stage.querySelector('.jss-slide')?.getAttribute('data-dense') === 'true' ? 'Dense slide · content scaled to fit' : '');
       }).catch(error => this.renderError(error));

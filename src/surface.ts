@@ -3,13 +3,15 @@ import { prepareDiagrams } from './markdown-blocks';
 import { PeleDiagram } from './diagram';
 import { loadHostPele } from './host-pele';
 import { headingSlots, prepareSlideHeadings } from './slide-headings';
-import { prepareRevealSteps, type RevealBlock } from './reveal';
+import { prepareRevealSteps, revealBlocks, type RevealBlock } from './reveal';
 
 export const SLIDE_WIDTH = 1600;
 export const SLIDE_HEIGHT = 900;
 
 interface RevealPart { element: HTMLElement; step: number; inert: boolean; ariaHidden: string | null }
 interface RevealState { blocks: RevealBlock[]; currentStep: () => number }
+export interface RenderOptions { stepBadges?: boolean }
+interface StepBadge { badge: HTMLElement; element: HTMLElement }
 
 /** Shared renderer: editor, thumbnails, and player display exactly the same layout. */
 export class SlideSurface extends Component {
@@ -25,6 +27,7 @@ export class SlideSurface extends Component {
   private win: NonNullable<Document['defaultView']>;
   private diagrams: PeleDiagram[] = [];
   private revealParts: RevealPart[] = [];
+  private stepBadges: StepBadge[] = [];
   private revealAnimations = new WeakMap<HTMLElement, Animation>();
   private fitted = false;
   private disposed = false;
@@ -50,6 +53,7 @@ export class SlideSurface extends Component {
       this.disposed = true;
       this.diagrams = [];
       this.revealParts = [];
+      this.stepBadges = [];
       this.finishTransition?.();
       this.observer.disconnect();
       this.mutation?.disconnect();
@@ -60,7 +64,7 @@ export class SlideSurface extends Component {
     });
   }
 
-  async render(markdown: string, path: string, transition: 'none' | 'fade' = 'none', reveal?: RevealState): Promise<void> {
+  async render(markdown: string, path: string, transition: 'none' | 'fade' = 'none', reveal?: RevealState, options: RenderOptions = {}): Promise<void> {
     if (this.disposed) return;
     const sequence = ++this.sequence;
     const component = this.addChild(new Component());
@@ -68,7 +72,9 @@ export class SlideSurface extends Component {
     const source = next.createDiv();
     try {
       const token = `jss-${this.win.crypto.randomUUID()}`;
-      const stageMarkdown = reveal ? prepareRevealSteps(markdown, reveal.blocks, token) : markdown;
+      // The editor preview shows every step, with a numbered badge on each revealed block.
+      const blocks = reveal?.blocks ?? (options.stepBadges && markdown.includes('just-simple-slides:step') ? revealBlocks(markdown) : undefined);
+      const stageMarkdown = blocks ? prepareRevealSteps(markdown, blocks, token) : markdown;
       const withHeadings = prepareSlideHeadings(stageMarkdown, token);
       const prepared = prepareDiagrams(withHeadings, token);
       const pele = prepared.diagrams.length ? await loadHostPele() : null;
@@ -181,6 +187,12 @@ export class SlideSurface extends Component {
       this.canvas = next;
       this.diagrams = diagrams;
       this.revealParts = revealParts;
+      this.stepBadges = [];
+      if (options.stepBadges && revealParts.length) {
+        // Created before the mutation observer starts; fit() only moves them.
+        const layer = next.createDiv({ cls: 'jss-step-badges', attr: { 'aria-hidden': 'true' } });
+        this.stepBadges = revealParts.map(part => ({ element: part.element, badge: layer.createSpan({ cls: 'jss-step-badge', text: String(part.step) }) }));
+      }
       this.fitted = false;
       this.mutation?.disconnect();
       // Includes delayed Markdown postprocessors, resolved local embeds, math and diagrams.
@@ -241,6 +253,19 @@ export class SlideSurface extends Component {
         const animation = element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease-out' });
         this.revealAnimations.set(element, animation);
       }
+    }
+  }
+
+  /** Put each step number just left of its block, in slide coordinates. Only styles change. */
+  private placeStepBadges(canvas: HTMLElement): void {
+    if (!this.stepBadges.length) return;
+    const frame = canvas.getBoundingClientRect();
+    const scale = frame.width / SLIDE_WIDTH;
+    if (!scale) return;
+    for (const { badge, element } of this.stepBadges) {
+      const rect = element.getBoundingClientRect();
+      badge.style.left = `${Math.max(6, (rect.left - frame.left) / scale - 46)}px`;
+      badge.style.top = `${Math.max(6, (rect.top - frame.top) / scale)}px`;
     }
   }
 
@@ -336,6 +361,7 @@ export class SlideSurface extends Component {
       diagram.fit();
       if (diagram.dense) canvas.dataset.dense = 'true';
     }
+    this.placeStepBadges(canvas);
     this.fitted = true;
   }
 }
