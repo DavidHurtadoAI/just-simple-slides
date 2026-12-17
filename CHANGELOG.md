@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+
+**The sorter stays put.** Hiding, adding, moving or deleting a slide in Slide sorter no longer scrolls the view back to the top: it stays where you were.
+
 ## 0.5.1
 
 **Right-click to switch views.** Right-click any free spot of the slide view to switch between Slide editor and Slide sorter. Thumbnails and section headers keep their own menus.

@@ -1239,6 +1239,9 @@ export class SlidesView extends TextFileView {
 
   private buildThumbnails(): void {
     const focused = this.rail.contains(this.contentEl.ownerDocument.activeElement);
+    // Rebuilding empties the rail, which would jump it back to the top. Keep the scroll
+    // where it was, so a change in the sorter leaves the view in place.
+    const { scrollTop, scrollLeft } = this.rail;
     this.clearDrag();
     this.thumbObserver?.disconnect();
     if (this.thumbOwner) this.removeChild(this.thumbOwner);
@@ -1293,6 +1296,8 @@ export class SlidesView extends TextFileView {
       }
     }, { root: this.rail, rootMargin: '180px' });
     for (const thumb of this.thumbnails) this.thumbObserver.observe(thumb.button);
+    this.rail.scrollTop = scrollTop;
+    this.rail.scrollLeft = scrollLeft;
     if (focused) this.focusThumbnail();
   }
 
