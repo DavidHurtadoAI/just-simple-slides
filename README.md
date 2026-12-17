@@ -95,6 +95,8 @@ In the normal slide editor, **Right / Down** selects the next slide and **Left /
 
 Right-click a thumbnail, here or in Slide sorter, for the same actions as the bottom toolbar: add a slide after it, duplicate, start or rename a section, move up or down, and delete.
 
+Right-click any free spot of the slide view to switch between **Slide editor** and **Slide sorter**.
+
 <img src="assets/slide-menu.png" width="420" alt="Right-click menu on a slide thumbnail with add, duplicate, section, move and delete actions">
 
 Drag a thumbnail above or below another to reorder slides. An accent line marks the drop position, and the rail scrolls near its edges. The moved slide stays selected; the Markdown file updates automatically, including its private notes. A reorder is one undo step. Dropping outside the rail cancels the move.
@@ -159,6 +161,13 @@ Confirm or cancel before leaving the slide; switching slides/views or closing th
 1. Click **Normalize headings**, the **H** icon in the toolbar, from either the slide editor or the slide sorter.
 2. Set **Presentation title**. The dialog proposes the existing presentation title, or the file name when there is none.
 3. Click **Normalize headings** in the dialog to apply the changes to the whole file. **Cancel** leaves the file unchanged.
+
+What it does, as the dialog explains:
+
+- The presentation title goes at the top of the note as a level 1 heading (`#`). It is not shown as a slide.
+- The first heading of each slide becomes its title (`##`), and the second its subtitle (`###`).
+- Other headings move down to level 4 (`####`) or lower.
+- Text, images, notes and markers stay as they are. **Ctrl/Cmd+Z** undoes it.
 
 ![Normalize headings dialog with the presentation title field and apply button, opened from the slide editor](assets/normalize-headings.png)
 
