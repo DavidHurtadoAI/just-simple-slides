@@ -435,10 +435,11 @@ export class SlideSurface extends Component {
     const body = canvas.querySelector<HTMLElement>('.jss-slide-body');
     const regions = [...canvas.querySelectorAll<HTMLElement>('.jss-text-region')];
     body?.style.removeProperty('grid-template-columns');
-    // One text item beside one media item: size both to the content, so short text
-    // grows, the image takes the room it frees and no empty band is left between them.
-    const pair = body?.children.length === 2 && regions.length === 1 ? body : null;
-    if (pair) dense = this.fitPair(pair, regions[0]!);
+    // A row of two or three items with text and media: size them to the content, so short
+    // text grows, images take the room it frees and no empty band is left between them.
+    const items = body ? body.children.length : 0;
+    const row = body && (items === 2 || items === 3) && regions.length && regions.length < items ? body : null;
+    if (row) dense = this.fitRow(row, regions, canvas.querySelector('.jss-slide-header') ? 40 : 48);
     else for (const region of regions) {
       const inner = region.firstElementChild as HTMLElement;
       // Reflow at a smaller font before scaling: dense slides use the full column width.
@@ -466,41 +467,59 @@ export class SlideSurface extends Component {
     this.fitted = true;
   }
 
-  /** Lays out a text item and a media item side by side, in source order. Returns whether the text is dense. */
-  private fitPair(body: HTMLElement, region: HTMLElement): boolean {
-    const inner = region.firstElementChild as HTMLElement;
-    const cell = [...body.children].find(child => child !== region) as HTMLElement;
-    const textFirst = body.firstElementChild === region;
+  /** Lays out text and media items in one row, in source order. Returns whether the text is dense. */
+  private fitRow(body: HTMLElement, regions: HTMLElement[], maxFont: number): boolean {
+    const items = [...body.children] as HTMLElement[];
     const gap = parseFloat(this.win.getComputedStyle(body).columnGap) || 0;
     const width = body.clientWidth, height = body.clientHeight;
-    const maxText = Math.floor((width - gap) * 0.52);
-    const columns = (text: number, media: string): string => textFirst ? `${text}px ${media}` : `${media} ${text}px`;
-    body.style.setProperty('grid-template-columns', columns(maxText, 'minmax(0, 1fr)'));
-    // Plain text can shrink its column to its own width; wide blocks keep the full column.
-    const shrink = !inner.querySelector('table, pre, img, svg, canvas, iframe, video, .jss-diagram, .internal-embed');
-    if (shrink) inner.style.removeProperty('width');
-    else inner.style.width = `${maxText}px`;
-    inner.style.maxWidth = `${maxText}px`;
-    inner.style.removeProperty('transform');
-    let low = 10, high = 48;
-    for (let i = 0; i < 10; i++) {
-      const size = (low + high) / 2;
-      inner.style.fontSize = `${size}px`;
-      if (inner.scrollHeight <= height && inner.scrollWidth <= maxText + 1) low = size;
-      else high = size;
-    }
-    inner.style.fontSize = `${low}px`;
-    const textWidth = shrink ? Math.min(maxText, inner.offsetWidth + 2) : maxText;
-    let mediaWidth = width - gap - textWidth;
-    // An image narrower than its column would leave a gap: give the column its real width.
-    const image = cell.matches('.jss-figure-cell') || cell.querySelector('.jss-diagram') ? null : cell.querySelector('img');
-    if (image?.naturalWidth && image.naturalHeight) mediaWidth = Math.min(mediaWidth, height * image.naturalWidth / image.naturalHeight);
-    body.style.setProperty('grid-template-columns', columns(textWidth, `${Math.max(0, Math.floor(mediaWidth))}px`));
-    inner.style.width = `${textWidth}px`;
-    const ratio = Math.min(1, height / Math.max(1, inner.scrollHeight), textWidth / Math.max(1, inner.scrollWidth));
-    inner.style.transform = `scale(${ratio})`;
-    inner.style.top = `${Math.max(0, (region.clientHeight - inner.scrollHeight * ratio) / 2)}px`;
-    return low < 20 || ratio < 0.9;
+    const free = width - gap * (items.length - 1);
+    // One text beside one visual may take a little more than half; three items share equally.
+    const maxText = Math.floor(items.length === 2 ? free * 0.52 : free / items.length);
+    const inners = regions.map(region => region.firstElementChild as HTMLElement);
+    const shrinks = inners.map(inner => !inner.querySelector('table, pre, img, svg, canvas, iframe, video, .jss-diagram, .internal-embed'));
+    const setColumns = (widths: (number | null)[]): void => {
+      body.style.setProperty('grid-template-columns', widths.map(w => w === null ? 'minmax(0, 1fr)' : `${w}px`).join(' '));
+    };
+    setColumns(items.map(item => regions.includes(item) ? maxText : null));
+    // The largest font that fits every text item, so texts in the same row match.
+    let font = maxFont;
+    inners.forEach((inner, i) => {
+      if (shrinks[i]) inner.style.removeProperty('width');
+      else inner.style.width = `${maxText}px`;
+      inner.style.maxWidth = `${maxText}px`;
+      inner.style.removeProperty('transform');
+      let low = 10, high = maxFont;
+      for (let step = 0; step < 10; step++) {
+        const size = (low + high) / 2;
+        inner.style.fontSize = `${size}px`;
+        if (inner.scrollHeight <= height && inner.scrollWidth <= maxText + 1) low = size;
+        else high = size;
+      }
+      font = Math.min(font, low);
+    });
+    const textWidths = inners.map((inner, i) => {
+      inner.style.fontSize = `${font}px`;
+      return shrinks[i] ? Math.min(maxText, inner.offsetWidth + 2) : maxText;
+    });
+    // Images share the rest; one narrower than its share gives the room back.
+    const media = items.filter(item => !regions.includes(item));
+    const share = (width - gap * (items.length - 1) - textWidths.reduce((a, b) => a + b, 0)) / media.length;
+    const mediaWidths = media.map(cell => {
+      const image = cell.matches('.jss-figure-cell') || cell.querySelector('.jss-diagram') ? null : cell.querySelector('img');
+      const natural = image?.naturalWidth && image.naturalHeight ? height * image.naturalWidth / image.naturalHeight : Infinity;
+      return Math.max(0, Math.floor(Math.min(share, natural)));
+    });
+    setColumns(items.map(item => regions.includes(item) ? textWidths[regions.indexOf(item)]! : mediaWidths[media.indexOf(item)]!));
+    let dense = font < 20;
+    inners.forEach((inner, i) => {
+      const textWidth = textWidths[i]!;
+      inner.style.width = `${textWidth}px`;
+      const ratio = Math.min(1, height / Math.max(1, inner.scrollHeight), textWidth / Math.max(1, inner.scrollWidth));
+      inner.style.transform = `scale(${ratio})`;
+      inner.style.top = `${Math.max(0, (regions[i]!.clientHeight - inner.scrollHeight * ratio) / 2)}px`;
+      if (ratio < 0.9) dense = true;
+    });
+    return dense;
   }
 }
 

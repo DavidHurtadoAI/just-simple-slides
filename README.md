@@ -226,7 +226,7 @@ Some **Markdown** text.
 - The first top-level Markdown heading, at any level, becomes the title. The second becomes the subtitle. Later headings stay in the body. A heading is optional; removed slots retain their position so another heading is never promoted by deletion.
 - Text alone uses the available width. Standalone images alone appear large and centered.
 - Text and images keep the order of your note: write the image first and it appears on the left. Two or three items sit in one row; four form a 2 × 2 grid, and more use three columns.
-- Text beside one image adapts to its length: short text grows and the image takes the room it frees, so no empty band is left between them.
+- Text in a row with images adapts to its length: short text grows and its column shrinks to fit, so the images take the room it frees and no empty band is left between them.
 - Local Obsidian image embeds and standard Markdown images use Obsidian's Markdown renderer. Inline images inside rich blocks stay in their original block.
 - Images preserve their complete aspect ratio. Text and long titles shrink to fit the fixed 16:9 slide. Dense content remains visible but can become small; the editor identifies dense slides.
 - Lists, tables, code, callouts, math, and other Markdown rendered by Obsidian remain content. Preview task checkboxes are read-only.
