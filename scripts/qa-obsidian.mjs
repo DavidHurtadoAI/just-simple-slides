@@ -244,7 +244,7 @@ try {
       const slide = root.querySelector('.jss-slide');
       const bounds = slide.getBoundingClientRect();
       const problems = [];
-      for (const el of slide.querySelectorAll('.jss-title, .jss-subtitle, .jss-text > *, .jss-media img')) {
+      for (const el of slide.querySelectorAll('.jss-title, .jss-subtitle, .jss-text > *, .jss-media-cell img')) {
         const rect = el.getBoundingClientRect();
         if (rect.width && rect.height && (rect.left < bounds.left - 2 || rect.right > bounds.right + 2 || rect.top < bounds.top - 2 || rect.bottom > bounds.bottom + 2)) problems.push(el.tagName);
       }

@@ -126,10 +126,12 @@ export class SlideSurface extends Component {
         content.append(heading);
       }
       if (!headings.length) header.remove();
+      // Text and media keep their source order: each run of text is one item and each
+      // image, figure or diagram another, laid out in a row (2-3 items) or a grid.
       const body = next.createDiv({ cls: 'jss-slide-body' });
-      const textRegion = body.createDiv({ cls: 'jss-text-region' });
-      const text = textRegion.createDiv({ cls: 'jss-fit-content jss-text' });
-      const media = body.createDiv({ cls: 'jss-media' });
+      const run: { text: HTMLElement | null } = { text: null };
+      const textItem = (): HTMLElement => run.text ??= body.createDiv({ cls: 'jss-text-region' }).createDiv({ cls: 'jss-fit-content jss-text' });
+      const mediaItem = (): HTMLElement => { run.text = null; return body.createDiv({ cls: 'jss-media-cell' }); };
       const revealParts: RevealPart[] = [];
       const zoomParts: ZoomPart[] = [];
       let step = 0, highlight = false;
@@ -154,7 +156,7 @@ export class SlideSurface extends Component {
           }
           const figure = element.matches('.callout[data-callout="slide-figure"]');
           if (figure || element.matches('.jss-diagram')) {
-            const cell = media.createDiv({ cls: 'jss-media-cell' });
+            const cell = mediaItem();
             if (figure) cell.addClass('jss-figure-cell');
             cell.append(element);
             markPart(cell);
@@ -169,7 +171,7 @@ export class SlideSurface extends Component {
             const topImages = element.matches('img, .image-embed') ? [element]
               : [...element.querySelectorAll('.image-embed, img')].filter(image => !image.parentElement?.closest('.image-embed'));
             for (const image of topImages) {
-              const cell = media.createDiv({ cls: 'jss-media-cell' });
+              const cell = mediaItem();
               cell.append(image);
               markPart(cell);
             }
@@ -178,20 +180,23 @@ export class SlideSurface extends Component {
           }
           markPart(element);
           highlight = false;
+          textItem().append(child);
+          continue;
         }
-        text.append(child);
+        // Whitespace and comments between blocks never start a text item of their own.
+        if (run.text) run.text.append(child);
+        else if (child.nodeType === 3 && child.textContent?.trim()) textItem().append(child);
       }
       source.remove();
-      const hasText = !!text.textContent?.trim() || !!text.querySelector('svg, canvas, iframe, video, audio, .internal-embed, hr, .jss-diagram');
-      const hasMedia = !!media.children.length;
-      next.dataset.layout = hasMedia ? hasText ? 'split' : 'image' : hasText ? 'text' : 'title';
-      if (!hasText) textRegion.remove();
-      if (!hasMedia) media.remove();
-      else {
-        // A diagram beside text needs the full visual column for its labels.
-        const columns = hasText && media.querySelector('.jss-diagram') ? 1 : media.children.length > 1 ? 2 : 1;
-        media.style.setProperty('--jss-media-columns', String(columns));
+      const regions = [...body.querySelectorAll<HTMLElement>(':scope > .jss-text-region')];
+      for (const region of regions) {
+        if (!region.textContent?.trim() && !region.querySelector('svg, canvas, iframe, video, audio, .internal-embed, hr, .jss-diagram, img')) region.remove();
       }
+      const hasText = !!body.querySelector(':scope > .jss-text-region');
+      const hasMedia = !!body.querySelector(':scope > .jss-media-cell');
+      next.dataset.layout = hasMedia ? hasText ? 'split' : 'image' : hasText ? 'text' : 'title';
+      const items = body.children.length;
+      body.style.setProperty('--jss-body-columns', String(items <= 3 ? items || 1 : items === 4 ? 2 : 3));
       if (!hasText && !hasMedia) body.remove();
       if (!headings.length && !hasText && !hasMedia) {
         next.createDiv({ cls: 'jss-empty-slide', text: 'Empty slide' });
@@ -426,11 +431,19 @@ export class SlideSurface extends Component {
       inner.style.transform = `scale(${ratio})`;
       region.style.height = `${inner.scrollHeight * ratio}px`;
     }
-    const region = canvas.querySelector<HTMLElement>('.jss-text-region');
-    if (region) {
+    let dense = false;
+    const body = canvas.querySelector<HTMLElement>('.jss-slide-body');
+    const regions = [...canvas.querySelectorAll<HTMLElement>('.jss-text-region')];
+    body?.style.removeProperty('grid-template-columns');
+    // One text item beside one media item: size both to the content, so short text
+    // grows, the image takes the room it frees and no empty band is left between them.
+    const pair = body?.children.length === 2 && regions.length === 1 ? body : null;
+    if (pair) dense = this.fitPair(pair, regions[0]!);
+    else for (const region of regions) {
       const inner = region.firstElementChild as HTMLElement;
       // Reflow at a smaller font before scaling: dense slides use the full column width.
       inner.style.width = `${region.clientWidth}px`;
+      inner.style.removeProperty('max-width');
       let low = 10, high = 34;
       for (let i = 0; i < 9; i++) {
         const size = (low + high) / 2;
@@ -442,14 +455,52 @@ export class SlideSurface extends Component {
       const ratio = Math.min(1, region.clientHeight / Math.max(1, inner.scrollHeight), region.clientWidth / Math.max(1, inner.scrollWidth));
       inner.style.transform = `scale(${ratio})`;
       inner.style.top = `${Math.max(0, (region.clientHeight - inner.scrollHeight * ratio) / 2)}px`;
-      canvas.dataset.dense = String(low < 20 || ratio < 0.9);
-    } else canvas.dataset.dense = 'false';
+      if (low < 20 || ratio < 0.9) dense = true;
+    }
+    canvas.dataset.dense = String(dense);
     for (const diagram of this.diagrams) {
       diagram.fit();
       if (diagram.dense) canvas.dataset.dense = 'true';
     }
     this.placeStepBadges(canvas);
     this.fitted = true;
+  }
+
+  /** Lays out a text item and a media item side by side, in source order. Returns whether the text is dense. */
+  private fitPair(body: HTMLElement, region: HTMLElement): boolean {
+    const inner = region.firstElementChild as HTMLElement;
+    const cell = [...body.children].find(child => child !== region) as HTMLElement;
+    const textFirst = body.firstElementChild === region;
+    const gap = parseFloat(this.win.getComputedStyle(body).columnGap) || 0;
+    const width = body.clientWidth, height = body.clientHeight;
+    const maxText = Math.floor((width - gap) * 0.52);
+    const columns = (text: number, media: string): string => textFirst ? `${text}px ${media}` : `${media} ${text}px`;
+    body.style.setProperty('grid-template-columns', columns(maxText, 'minmax(0, 1fr)'));
+    // Plain text can shrink its column to its own width; wide blocks keep the full column.
+    const shrink = !inner.querySelector('table, pre, img, svg, canvas, iframe, video, .jss-diagram, .internal-embed');
+    if (shrink) inner.style.removeProperty('width');
+    else inner.style.width = `${maxText}px`;
+    inner.style.maxWidth = `${maxText}px`;
+    inner.style.removeProperty('transform');
+    let low = 10, high = 48;
+    for (let i = 0; i < 10; i++) {
+      const size = (low + high) / 2;
+      inner.style.fontSize = `${size}px`;
+      if (inner.scrollHeight <= height && inner.scrollWidth <= maxText + 1) low = size;
+      else high = size;
+    }
+    inner.style.fontSize = `${low}px`;
+    const textWidth = shrink ? Math.min(maxText, inner.offsetWidth + 2) : maxText;
+    let mediaWidth = width - gap - textWidth;
+    // An image narrower than its column would leave a gap: give the column its real width.
+    const image = cell.matches('.jss-figure-cell') || cell.querySelector('.jss-diagram') ? null : cell.querySelector('img');
+    if (image?.naturalWidth && image.naturalHeight) mediaWidth = Math.min(mediaWidth, height * image.naturalWidth / image.naturalHeight);
+    body.style.setProperty('grid-template-columns', columns(textWidth, `${Math.max(0, Math.floor(mediaWidth))}px`));
+    inner.style.width = `${textWidth}px`;
+    const ratio = Math.min(1, height / Math.max(1, inner.scrollHeight), textWidth / Math.max(1, inner.scrollWidth));
+    inner.style.transform = `scale(${ratio})`;
+    inner.style.top = `${Math.max(0, (region.clientHeight - inner.scrollHeight * ratio) / 2)}px`;
+    return low < 20 || ratio < 0.9;
   }
 }
 
