@@ -34,7 +34,7 @@ try {
   await context.setOffline(true);
   await page.setViewportSize({ width: 1400, height: 980 });
   await page.evaluate(async ({ note, expected }) => {
-    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/Development/just-simple-slides/qa/vault') throw Error('Refusing non-test vault');
+    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/@Nexus-dev') throw Error('Refusing non-test vault');
     for (const type of ['just-simple-slides', 'markdown']) for (const leaf of app.workspace.getLeavesOfType(type)) {
       await leaf.loadIfDeferred(); if (leaf.view.file) await leaf.view.save(); await leaf.setViewState({ type: 'empty', state: {} });
     }
@@ -150,14 +150,14 @@ try {
   input = await open('title', popup); await input.fill('Saved with only the slide editor'); await popup.keyboard.press('Enter');
   expected = expected.replace('## Edited in a floating window', '## Saved with only the slide editor'); await waitSource(expected);
   await page.evaluate(async () => headerLeaf.view.save());
-  check('header edits save safely with no native Markdown tab open', await readFile('qa/vault/' + note, 'utf8') === expected);
+  check('header edits save safely with no native Markdown tab open', await readFile('../../@Nexus-dev/' + note, 'utf8') === expected);
   input = await open('title', popup); await input.fill('Unconfirmed close draft');
   check('closing the last slide tab discards its unconfirmed draft and late saves preserve the file', await page.evaluate(async () => {
     const view = headerLeaf.view, form = view.headingDraft.form;
     await view.save(true); await headerLeaf.setViewState({ type: 'empty', state: {} }); await view.save();
     return !form.isConnected && !view.isFileLoaded();
-  }) && await readFile('qa/vault/' + note, 'utf8') === expected);
-  check('saved Markdown contains exactly the confirmed changes', await readFile('qa/vault/' + note, 'utf8') === expected);
+  }) && await readFile('../../@Nexus-dev/' + note, 'utf8') === expected);
+  check('saved Markdown contains exactly the confirmed changes', await readFile('../../@Nexus-dev/' + note, 'utf8') === expected);
   check('frontmatter, independent deck title, notes, images and diagrams remain intact', expected.startsWith('---\ntags: [slides, demo]\n---') && expected.includes('# A little editing') && expected.includes('> Private **notes** stay private.') && expected.includes('```mermaid\nflowchart LR\n Draft --> Review --> Ready\n```'));
   check('no runtime errors during header editing', errors.length === 0);
   check('heading editing works offline without HTTP resources', requests.length === 0);

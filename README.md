@@ -227,6 +227,12 @@ Local images and diagrams must finish rendering before export. If a resource fai
 
 Slides use a **0.70-second Fade**: the next slide dissolves over the previous one, keeping your Obsidian theme throughout. This is the only transition and has no settings. The first slide appears immediately; the system's reduced-motion preference disables the fade.
 
+For a slide with several points to reveal, open **Reveal steps** next to **Slide preview**. Choose **Add step before** a Markdown block or **Remove step before** an existing step. The marker groups that block and everything after it up to the next marker. Undo and redo work from the slide editor. In Markdown source, the marker is `<!-- just-simple-slides:step -->` on its own line between blocks.
+
+In presentation mode, advance reveals the next group with a short fade, and back hides that group. The layout reserves space for the whole slide, keeping visible content in place. Reduced motion reveals the same content immediately. The slide editor, thumbnails and PDF show the complete slide. When you go back from the next slide, the previous slide opens with every step revealed.
+
+For a before-and-after comparison, use two `> [!slide-figure]` callouts with a short title, one image and a short caption each. They share the media grid, so each caption stays with its image when you reveal the second figure.
+
 A subtle **2px progress bar** along the bottom shows your position in the deck. It fills smoothly as you advance and moves back when you revisit a slide, reaching full width on the last slide. It uses your theme's accent at low opacity and follows reduced motion. Progress is based on slide position, not elapsed time.
 
 ## Your Obsidian theme

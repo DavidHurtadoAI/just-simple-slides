@@ -1,4 +1,4 @@
-// Run only against this project's disposable Obsidian instance on port 9234.
+// Run only against the shared @Nexus-dev test vault on port 9234.
 import { createRequire } from 'node:module';
 import { readFile, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ const check = (name, pass) => { assert.ok(pass, name); checks.push(name); consol
 try {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(async source => {
-    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/Development/just-simple-slides/qa/vault') throw Error('Refusing non-test vault');
+    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/@Nexus-dev') throw Error('Refusing non-test vault');
     for (const type of ['just-simple-slides', 'markdown']) for (const leaf of app.workspace.getLeavesOfType(type)) {
       await leaf.loadIfDeferred();
       if (leaf.view.file) await leaf.view.save();
@@ -40,7 +40,7 @@ try {
   });
   check('eight invocations from Markdown reuse and activate the same slide tab', await page.evaluate(() =>
     app.workspace.getLeavesOfType('just-simple-slides').filter(l => l.view.file === safetyFile).length === 1 && app.workspace.activeLeaf === safetySlides));
-  check('opening and focusing preserve every byte of Markdown', await readFile('qa/vault/File integrity QA.md', 'utf8') === source);
+  check('opening and focusing preserve every byte of Markdown', await readFile('../../@Nexus-dev/File integrity QA.md', 'utf8') === source);
   check('invoking presentation again from Markdown reuses both the tab and the existing player', await page.evaluate(async () => {
     await safetyPlugin.open(safetyFile, true);
     const player = safetySlides.view.player;
@@ -67,7 +67,7 @@ try {
     await safetySlides.view.save();
   });
   await page.waitForTimeout(2300);
-  check('a late autosave after delegated close cannot write the cleared buffer', await readFile('qa/vault/File integrity QA.md', 'utf8') === edited);
+  check('a late autosave after delegated close cannot write the cleared buffer', await readFile('../../@Nexus-dev/File integrity QA.md', 'utf8') === edited);
   await page.evaluate(async () => {
     await safetySlides.setViewState({ type: 'empty', state: {} });
     await safetyPlugin.open(safetyFile); globalThis.safetySlides = app.workspace.activeLeaf;
@@ -80,7 +80,7 @@ try {
   check('closing a dirty native editor preserves the surviving slide buffer', await page.evaluate(expected => safetySlides.view.getViewData() === expected, nativeEdited));
   await page.evaluate(async () => { safetySlides.view.requestSave(); await safetySlides.setViewState({ type: 'empty', state: {} }); });
   await page.waitForTimeout(2300);
-  check('closing the final slide tab with a pending autosave preserves the file', await readFile('qa/vault/File integrity QA.md', 'utf8') === nativeEdited);
+  check('closing the final slide tab with a pending autosave preserves the file', await readFile('../../@Nexus-dev/File integrity QA.md', 'utf8') === nativeEdited);
   await page.evaluate(async () => {
     await safetyPlugin.open(safetyFile); globalThis.safetySlides = app.workspace.activeLeaf;
     const native = app.workspace.getLeavesOfType('markdown').find(l => l.view.file === safetyFile);
@@ -100,7 +100,7 @@ try {
     } finally { app.vault.modify = originalModify; }
   });
   const latest = nativeEdited.replace('Private **updated** notes.', 'Latest notes before close.');
-  check('closing during an older save flushes the latest notes before clearing', await readFile('qa/vault/File integrity QA.md', 'utf8') === latest);
+  check('closing during an older save flushes the latest notes before clearing', await readFile('../../@Nexus-dev/File integrity QA.md', 'utf8') === latest);
   await page.evaluate(async () => {
     await safetySlides.setViewState({ type: 'empty', state: {} });
     await safetyPlugin.open(safetyFile); globalThis.safetySlides = app.workspace.activeLeaf;

@@ -37,7 +37,7 @@ let popup;
 try {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(async ({ source, note }) => {
-    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/Development/just-simple-slides/qa/vault') throw Error('Refusing non-test vault');
+    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/@Nexus-dev') throw Error('Refusing non-test vault');
     await new Promise(resolve => app.workspace.onLayoutReady(resolve));
     for (const type of ['just-simple-slides', 'markdown']) for (const leaf of app.workspace.getLeavesOfType(type)) {
       await leaf.loadIfDeferred(); if (leaf.view.file) await leaf.view.save(); await leaf.setViewState({ type: 'empty', state: {} });
@@ -222,7 +222,7 @@ try {
   check('offline diagram rendering requests no HTTP assets', requests.length === requestCount);
   await context.setOffline(false);
   await page.evaluate(async () => peleLeaf.view.save());
-  check('all viewing operations preserve the Markdown source exactly', await readFile(`qa/vault/${note}`, 'utf8') === source);
+  check('all viewing operations preserve the Markdown source exactly', await readFile(`../../@Nexus-dev/${note}`, 'utf8') === source);
   check('no Pele integration runtime errors', errors.length === 0);
   await writeFile('qa/pele-results.json', JSON.stringify({ pass: true, checks, errors, requests }, null, 2));
 } catch (error) {
