@@ -476,7 +476,8 @@ export class SlideSurface extends Component {
     // One text beside one visual may take a little more than half; three items share equally.
     const maxText = Math.floor(items.length === 2 ? free * 0.52 : free / items.length);
     const inners = regions.map(region => region.firstElementChild as HTMLElement);
-    const shrinks = inners.map(inner => !inner.querySelector('table, pre, img, svg, canvas, iframe, video, .jss-diagram, .internal-embed'));
+    // Icons such as list and heading fold markers don't count as wide blocks.
+    const shrinks = inners.map(inner => !inner.querySelector('table, pre, img, canvas, iframe, video, .jss-diagram, .mermaid, .internal-embed'));
     const setColumns = (widths: (number | null)[]): void => {
       body.style.setProperty('grid-template-columns', widths.map(w => w === null ? 'minmax(0, 1fr)' : `${w}px`).join(' '));
     };
@@ -488,11 +489,21 @@ export class SlideSurface extends Component {
       else inner.style.width = `${maxText}px`;
       inner.style.maxWidth = `${maxText}px`;
       inner.style.removeProperty('transform');
+      // Above the usual 34 px, text only grows while none of its lines has to wrap.
+      const unwrapped = (): boolean => {
+        if (!shrinks[i]) return false;
+        inner.style.setProperty('max-width', 'none');
+        inner.style.setProperty('width', 'max-content');
+        const fits = inner.offsetWidth <= maxText;
+        inner.style.removeProperty('width');
+        inner.style.maxWidth = `${maxText}px`;
+        return fits;
+      };
       let low = 10, high = maxFont;
       for (let step = 0; step < 10; step++) {
         const size = (low + high) / 2;
         inner.style.fontSize = `${size}px`;
-        if (inner.scrollHeight <= height && inner.scrollWidth <= maxText + 1) low = size;
+        if (inner.scrollHeight <= height && inner.scrollWidth <= maxText + 1 && (size <= 34 || unwrapped())) low = size;
         else high = size;
       }
       font = Math.min(font, low);
