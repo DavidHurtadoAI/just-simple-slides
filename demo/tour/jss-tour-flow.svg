@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="500" viewBox="0 0 1200 500" font-family="Inter, Segoe UI, Arial, sans-serif">
+  <rect width="1200" height="500" rx="28" fill="#f5f1e8"/>
+  <g font-size="40" font-weight="700" text-anchor="middle" fill="#ffffff">
+    <rect x="60" y="170" width="280" height="160" rx="24" fill="#3b6ea8"/><text x="200" y="265">Write</text>
+    <rect x="460" y="170" width="280" height="160" rx="24" fill="#5c8f4e"/><text x="600" y="265">Arrange</text>
+    <rect x="860" y="170" width="280" height="160" rx="24" fill="#c25b3f"/><text x="1000" y="265">Present</text>
+  </g>
+  <g stroke="#3a3a3a" stroke-width="10" stroke-linecap="round" fill="none">
+    <path d="M355 250 H440 M420 228 L442 250 L420 272"/>
+    <path d="M755 250 H840 M820 228 L842 250 L820 272"/>
+  </g>
+  <text x="600" y="420" font-size="30" text-anchor="middle" fill="#555">One Markdown note from start to finish</text>
+</svg>

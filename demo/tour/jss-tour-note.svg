@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600" font-family="Consolas, Menlo, monospace">
+  <rect width="600" height="600" rx="40" fill="#e3edf7"/>
+  <path d="M150 80 H380 L450 150 V520 H150 Z" fill="#ffffff" stroke="#3b6ea8" stroke-width="10"/>
+  <path d="M380 80 V150 H450" fill="none" stroke="#3b6ea8" stroke-width="10"/>
+  <text x="185" y="210" font-size="44" font-weight="700" fill="#3b6ea8"># Idea</text>
+  <g fill="#9bb3cc"><rect x="185" y="260" width="220" height="18" rx="9"/><rect x="185" y="305" width="180" height="18" rx="9"/><rect x="185" y="350" width="200" height="18" rx="9"/></g>
+  <text x="185" y="450" font-size="44" font-weight="700" fill="#c25b3f">---</text>
+</svg>

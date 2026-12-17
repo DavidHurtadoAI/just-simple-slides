@@ -6,15 +6,57 @@ Your slides inherit the look of [your Obsidian theme](#your-obsidian-theme): its
 
 Markdown Slides can put a note on a screen. That alone is not enough to build a serious presentation.
 
-PowerPoint is the best tool for slide design. But for developing the content — writing, structuring ideas, and revising the story — working inside slide objects gets in the way.
+PowerPoint is the best tool for slide design. But for developing the content (writing, structuring ideas and revising the story), working inside slide objects gets in the way.
 
 Markdown is the perfect format for content: plain text, easy to edit, easy to reuse, and yours to keep. What was missing was a visual editor for working with that content as a presentation.
 
 **Just Simple Slides fills that gap.** See the slides, reorder the story, and keep private notes below the preview. Make small title/subtitle changes directly in the slide editor; edit the full content in Obsidian's native Markdown editor, which stays open in its own tab. Both views share the same ordinary Markdown file. The layout adjusts automatically.
 
-[Download the latest release](https://github.com/DavidHurtadoAI/just-simple-slides/releases/latest) · [Installation](#installation) · [Slide sorter](#see-the-whole-presentation) · [Edit titles and subtitles](#edit-titles-and-subtitles) · [Normalize headings](#normalize-headings) · [Markdown format](#markdown-format) · [Mermaid diagrams](#mermaid-diagrams)
+[Download the latest release](https://github.com/DavidHurtadoAI/just-simple-slides/releases/latest) · [Installation](#installation) · [Light or dark](#light-or-dark-your-theme-decides) · [Reveal steps](#reveal-one-idea-at-a-time) · [Sections](#sections) · [Slide sorter](#see-the-whole-presentation) · [Edit titles](#edit-titles-and-subtitles) · [Markdown format](#markdown-format) · [Mermaid diagrams](#mermaid-diagrams)
 
-![Native Markdown and Just Simple Slides tabs, with thumbnails, automatic text-and-image layout, and private notes](assets/editor.png)
+![The slide editor: sections and thumbnails on the left, the slide preview with numbered reveal steps, and private notes below](assets/editor-light.png)
+
+## Light or dark? Your theme decides
+
+Your slides have no design of their own. They use the colors, fonts and background of your Obsidian theme, in light or in dark mode.
+
+| Light mode | Dark mode |
+| --- | --- |
+| ![The same slide presented in light mode](assets/present-light.png) | ![The same slide presented in dark mode](assets/present-dark.png) |
+
+Switch Obsidian between light and dark, even in the middle of a talk, and the presentation changes instantly. No more arguing about whether the deck should be light or dark, and no second version of the file: present in light in a bright room and in dark on a stage.
+
+![Live switch while presenting: light, dark, and a different theme, with no reload](assets/theme-switch.gif)
+
+Change the theme and the whole deck follows. Here is the same presentation with two very different themes: Iridium, clean and modern, and Lanternwood, with pixel-style typography and a night palette.
+
+| Iridium | Lanternwood |
+| --- | --- |
+| ![The slide editor with the Iridium theme](assets/editor-iridium.png) | ![The slide editor with the Lanternwood theme](assets/editor-lanternwood.png) |
+
+## Reveal one idea at a time
+
+Good speakers don't show the whole argument at once. When every point is on screen from the start, the audience reads ahead and stops listening. Showing each idea as you say it keeps attention on your voice, lets one point land before the next, and builds the story step by step. It is a basic storytelling practice, and now it takes one click.
+
+![Presenting a slide whose three ideas appear one after another with a soft fade](assets/reveal.gif)
+
+Select a slide and open **Reveal steps**, next to **Slide preview**. Choose **Add step before** any block: a paragraph, a list, an image or a figure. In the preview, each block that waits for a click shows its step number, so you can see the order at a glance. Thumbnails, Slide sorter and PDF export always show the complete slide.
+
+![The Reveal steps menu, and numbered badges on the blocks of each step in the slide preview](assets/reveal-menu.png)
+
+In presentation mode, each advance reveals the next group with a short fade, and going back hides it. The layout reserves space for the whole slide, so visible content never jumps. Reduced motion reveals the content immediately. When you go back from the next slide, the previous slide opens with every step revealed.
+
+In Markdown, a step is one invisible comment on its own line between blocks. It groups that block and everything after it, up to the next step:
+
+```md
+**1. Write.** Put the ideas in an ordinary Markdown note.
+
+<!-- just-simple-slides:step -->
+
+**2. Arrange.** Reorder slides and whole sections until the story flows.
+```
+
+For a before-and-after comparison, use two `> [!slide-figure]` callouts with a short title, one image and a short caption each. They share the media grid, so each caption stays with its image when you reveal the second figure.
 
 ## Start here
 
@@ -29,6 +71,8 @@ Use **Just Simple Slides: Create presentation** for a new file. New, duplicate, 
 In the normal slide editor, **Right / Down** selects the next slide and **Left / Up** selects the previous one. The preview receives keyboard focus when you open the slide view or return from the sorter. While editing notes, arrows move the text cursor as usual; click the slide preview to resume slide navigation. Area selectors and panel dividers keep their own arrow-key controls.
 
 Right-click a thumbnail, here or in Slide sorter, for the same actions as the bottom toolbar: add a slide after it, duplicate, start or rename a section, move up or down, and delete.
+
+<img src="assets/slide-menu.png" width="420" alt="Right-click menu on a slide thumbnail with add, duplicate, section, move and delete actions">
 
 Drag a thumbnail above or below another to reorder slides. An accent line marks the drop position, and the rail scrolls near its edges. The moved slide stays selected; the Markdown file updates automatically, including its private notes. A reorder is one undo step. Dropping outside the rail cancels the move.
 
@@ -46,11 +90,11 @@ Click a card to select it. Double-click, press **Enter** or **Esc**, or click **
 
 Use **Left/Right** to select adjacent slides, **Up/Down** to move by a visible grid row, and **Home/End** for the first or last slide. Hold **Ctrl/Cmd** with these keys to move the selected slide instead. Add, duplicate, move, and delete controls remain at the bottom. Nearby previews render as needed so large decks do not render every slide at once.
 
-![Slide sorter with a responsive grid, selected slide, and thumbnail size control](assets/sorter.png)
-
 ## Sections
 
-Group slides into sections, like PowerPoint, to see and move the story in larger pieces.
+Group slides into sections, like PowerPoint, to see and move the story in larger pieces: opening, idea, results.
+
+![Slide sorter with three sections, each with its own header and slide count](assets/sorter-sections.png)
 
 - Select a slide and click **Start a section at this slide** (the list icon in the bottom toolbar). It proposes a numbered name such as **Section 2**; keep it or type another, then confirm. That slide and the ones after it, up to the next section, belong to the section.
 - A header with the name and slide count appears above the section, in the thumbnail rail and in Slide sorter. Click it to select the first slide; double-click to rename.
@@ -67,23 +111,23 @@ As in PowerPoint, once a presentation has sections, every slide belongs to one. 
 
 Other Markdown tools ignore the comment, so the note still reads normally.
 
+<img src="assets/section-menu.png" width="420" alt="Section header menu with rename, move up, move down and remove">
+
 ## Edit titles and subtitles
 
-Small heading changes stay in **Slide editor**. Double-click the title or subtitle in the preview, or click the small pencil beside **Slide preview**. Its two-item menu offers **Edit title / Edit subtitle**, or **Add** when that heading is absent. Only one single-line field opens at a time.
+Small heading changes stay in **Slide editor**. Double-click the title or subtitle in the preview, or click **Edit titles** beside **Slide preview** and choose **Edit title / Edit subtitle**, or **Add** when that heading is absent. A small dialog opens over the slide, with a large field that looks like the heading you are editing.
 
-![One compact title field with save, remove and cancel controls, inside the slide preview](assets/heading-edit-light.png)
+![The title dialog over the slide preview, with a large field and Remove, Cancel and Save buttons](assets/edit-title.png)
 
-- **Enter**, **Ctrl/Cmd+S**, or the checkmark confirms the change. **Esc** or the cross cancels it. Typing alone does not change the file.
-- The trash button removes that heading; confirming an empty field does the same. Title and subtitle are independent: removing either leaves the other in its original role and keeps later headings in the body. The pencil lets you add either one again.
+- **Enter**, **Ctrl/Cmd+S**, or **Save** confirms the change. **Esc**, **Cancel** or a click outside the dialog cancels it. Typing alone does not change the file.
+- **Remove** deletes that heading; confirming an empty field does the same. Title and subtitle are independent: removing either leaves the other in its original role and keeps later headings in the body. **Edit titles** lets you add either one again.
 - **Ctrl/Cmd+Z** undoes a confirmed edit, addition or removal in one step. Inside the field it undoes typing; cursor keys edit the text and F5 does not start the player.
 
-The field accepts inline Markdown such as `**bold**` and links. Existing heading levels, spacing and Setext underlines are retained; new titles use `##` and new subtitles use `###`. Only the selected heading changes. Body text, media, Mermaid, private notes, frontmatter and the separate presentation title remain outside this editor. Thumbnails and the native Markdown tab update together. Sorter thumbnails and the presentation remain read-only. Headers supplied as raw HTML or by another postprocessor retain their existing appearance; the pencil offers **Edit headings in source** when their source cannot be mapped safely.
+The field accepts inline Markdown such as `**bold**` and links. Existing heading levels, spacing and Setext underlines are retained; new titles use `##` and new subtitles use `###`. Only the selected heading changes. Body text, media, Mermaid, private notes, frontmatter and the separate presentation title remain outside this editor. Thumbnails and the native Markdown tab update together. Sorter thumbnails and the presentation remain read-only. Headers supplied as raw HTML or by another postprocessor retain their existing appearance; **Edit titles** offers **Edit headings in source** when their source cannot be mapped safely.
 
 To prevent another heading from moving into a removed slot, deletion leaves a small invisible HTML comment, `<!-- just-simple-slides:empty-heading -->`, at that position. Restoring the heading replaces the comment. Keep these comments when editing the source to retain independent missing titles/subtitles; no sidecar or custom file format is involved.
 
 Confirm or cancel before leaving the slide; switching slides/views or closing the tab discards an unconfirmed field. If the source changes while a field is open, saving is refused with a short message and the draft stays available to copy. Cancel and reopen to read the latest source.
-
-Also checked in [dark mode](assets/heading-edit-dark.png), with [only a subtitle](assets/heading-subtitle-only.png), and in a [narrow floating window](assets/heading-edit-floating.png).
 
 ## Normalize headings
 
@@ -229,21 +273,13 @@ Local images and diagrams must finish rendering before export. If a resource fai
 
 Slides use a **0.70-second Fade**: the next slide dissolves over the previous one, keeping your Obsidian theme throughout. This is the only transition and has no settings. The first slide appears immediately; the system's reduced-motion preference disables the fade.
 
-For a slide with several points to reveal, open **Reveal steps** next to **Slide preview**. Choose **Add step before** a Markdown block or **Remove step before** an existing step. The marker groups that block and everything after it up to the next marker. Undo and redo work from the slide editor. In Markdown source, the marker is `<!-- just-simple-slides:step -->` on its own line between blocks.
-
-In presentation mode, advance reveals the next group with a short fade, and back hides that group. The layout reserves space for the whole slide, keeping visible content in place. Reduced motion reveals the same content immediately. The slide editor, thumbnails and PDF show the complete slide. When you go back from the next slide, the previous slide opens with every step revealed.
-
-For a before-and-after comparison, use two `> [!slide-figure]` callouts with a short title, one image and a short caption each. They share the media grid, so each caption stays with its image when you reveal the second figure.
+Slides with [reveal steps](#reveal-one-idea-at-a-time) show one group per advance before moving on.
 
 A subtle **2px progress bar** along the bottom shows your position in the deck. It fills smoothly as you advance and moves back when you revisit a slide, reaching full width on the last slide. It uses your theme's accent at low opacity and follows reduced motion. Progress is based on slide position, not elapsed time.
 
 ## Your Obsidian theme
 
-Just Simple Slides inherits the background, text colors, accent colors, and fonts of your active Obsidian theme. The editor, thumbnails, slide previews, and presentation mode follow that appearance, in light or dark mode. Change your theme in Obsidian and your slides follow.
-
-The screenshot below shows the slide editor with a custom Obsidian theme: the typography, colors, panels, and controls belong to the same visual environment as the rest of the vault.
-
-![Just Simple Slides inheriting a custom Obsidian theme's typography, colors, backgrounds, and controls](assets/obsidian-theme.png)
+Just Simple Slides inherits the background, text colors, accent colors, and fonts of your active Obsidian theme. The editor, thumbnails, slide previews, presentation mode and PDF follow that appearance, in light or dark mode. See [Light or dark? Your theme decides](#light-or-dark-your-theme-decides).
 
 ## Installation
 
@@ -255,7 +291,7 @@ Requires **Obsidian 1.7.2 or later**.
 
 The plugin is published on GitHub and is not yet listed in Obsidian's Community Plugins directory. From 0.1.6, releases contain only the three files Obsidian installs. Each file is built and signed with GitHub artifact attestations; verify a download with `gh attestation verify main.js --repo DavidHurtadoAI/just-simple-slides` (and likewise for the other files).
 
-Copy a Markdown example from `demo/` and `demo/slides-demo.svg` to a vault to try it. The original example has six slides; `Pele diagrams.md` demonstrates mixed media and Mermaid.
+To try it, copy the `demo/` folder into a vault. `Just Simple Slides - Tour.md` is the presentation used for the screenshots above, with sections, images and reveal steps (its images are in `demo/tour/`). The original example has six slides; `Pele diagrams.md` demonstrates mixed media and Mermaid.
 
 ## Minimal by design
 
