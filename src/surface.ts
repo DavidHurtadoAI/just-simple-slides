@@ -494,7 +494,8 @@ export class SlideSurface extends Component {
         if (!shrinks[i]) return false;
         inner.style.removeProperty('max-width');
         inner.addClass('jss-measure-line');
-        const fits = inner.offsetWidth <= maxText;
+        // offsetWidth rounds down: keep a pixel of margin so a line that barely overflows counts as wrapped.
+        const fits = inner.offsetWidth + 1 <= maxText;
         inner.removeClass('jss-measure-line');
         inner.style.maxWidth = `${maxText}px`;
         return fits;
