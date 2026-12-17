@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addSlide, deckSections, deleteSlide, markSection, moveSectionTo, moveSlide, moveSlideTo, parseDeck } from '../src/deck.ts';
+import { addSlide, deckSections, deleteSlide, markSection, proposeSectionName, moveSectionTo, moveSlide, moveSlideTo, parseDeck } from '../src/deck.ts';
 import { readSection, setSection } from '../src/sections.ts';
 
 const mark = name => `<!-- just-simple-slides:section ${name} -->`;
@@ -37,11 +37,11 @@ test('slides before the first section belong to none', () => {
 test('a first section in the middle also starts a default section, like PowerPoint', () => {
   const source = deckOf('## One', '## Two', '## Three');
   const marked = markSection(source, parseDeck(source), 1, 'Middle');
-  assert.deepEqual(groups(marked), [['Default section', ['One']], ['Middle', ['Two', 'Three']]]);
+  assert.deepEqual(groups(marked), [['Section 1', ['One']], ['Middle', ['Two', 'Three']]]);
   // The first section cannot be removed while others exist; the others can.
   assert.equal(markSection(marked, parseDeck(marked), 0, undefined), marked);
   const removed = markSection(marked, parseDeck(marked), 1, undefined);
-  assert.deepEqual(groups(removed), [['Default section', ['One', 'Two', 'Three']]]);
+  assert.deepEqual(groups(removed), [['Section 1', ['One', 'Two', 'Three']]]);
   // The last section can be removed, leaving the original note.
   assert.equal(markSection(removed, parseDeck(removed), 0, undefined), source);
   // A first section at slide 1 needs no default section.
@@ -127,4 +127,13 @@ test('a section marker is not a reveal step or a revealed block', async () => {
   const blocks = revealBlocks(slide);
   assert.deepEqual(blocks.map(block => block.label), ['First', 'Second']);
   assert.deepEqual(blocks.map(block => block.markers.length), [0, 1]);
+});
+
+test('new sections get a numbered proposed name', () => {
+  const source = deckOf('## One', '## Two', '## Three', '## Four');
+  assert.equal(proposeSectionName(parseDeck(source), 0), 'Section 1');
+  assert.equal(proposeSectionName(parseDeck(source), 2), 'Section 2');
+  const two = markSection(source, parseDeck(source), 2, 'Section 2');
+  assert.equal(proposeSectionName(parseDeck(two), 3), 'Section 3');
+  assert.equal(proposeSectionName(parseDeck(two), 1), 'Section 3');
 });

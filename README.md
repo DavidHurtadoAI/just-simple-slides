@@ -50,12 +50,12 @@ Use **Left/Right** to select adjacent slides, **Up/Down** to move by a visible g
 
 Group slides into sections, like PowerPoint, to see and move the story in larger pieces.
 
-- Select a slide and click **Start a section at this slide** (the list icon in the bottom toolbar). Name it and confirm. That slide and the ones after it, up to the next section, belong to the section.
+- Select a slide and click **Start a section at this slide** (the list icon in the bottom toolbar). It proposes a numbered name such as **Section 2**; keep it or type another, then confirm. That slide and the ones after it, up to the next section, belong to the section.
 - A header with the name and slide count appears above the section, in the thumbnail rail and in Slide sorter. Click it to select the first slide; double-click to rename.
 - **Drag the header** to move the whole section, with every slide, image and private note. The accent line shows where it will land. The header menu (**⋯** or right-click) also offers **Rename**, **Move section up/down** and **Remove section**, which keeps the slides.
 - Drag a single slide into another section. Dropped just above a header, it ends the previous section; just below, it starts that section. A section left with no slides disappears, with a notice. **Ctrl/Cmd+Z** undoes any of these steps.
 
-As in PowerPoint, once a presentation has sections, every slide belongs to one. Starting the first section in the middle also creates a **Default section** for the opening slides; rename it like any other. The first section can only be removed when it is the last one left. In Markdown, a section is one invisible HTML comment at the top of its first slide:
+As in PowerPoint, once a presentation has sections, every slide belongs to one. Starting the first section in the middle also creates a default **Section 1** for the opening slides; rename it like any other. The first section can only be removed when it is the last one left. In Markdown, a section is one invisible HTML comment at the top of its first slide:
 
 ```md
 <!-- just-simple-slides:section Introduction -->

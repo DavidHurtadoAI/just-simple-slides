@@ -150,13 +150,23 @@ export function moveSectionTo(source: string, deck: Deck, section: number, befor
 }
 
 /** Change the slide at index into a section start, or rename its section. */
-export const DEFAULT_SECTION = 'Default section';
+export const DEFAULT_SECTION = 'Section 1';
 
 /**
  * Like PowerPoint, once a deck has sections every slide belongs to one. The first
  * section added after slide 1 also starts a default section at the first slide.
  * The first section cannot be removed while others exist.
  */
+/** A proposed name for a new section starting at index: "Section N", by position, never repeated. */
+export function proposeSectionName(deck: Deck, index: number): string {
+  const sections = deckSections(deck);
+  const names = new Set(sections.map(section => section.name));
+  if (deck.slides[0]?.section === undefined && index > 0) names.add(DEFAULT_SECTION);
+  let number = sections.filter(section => section.start < index).length + 1 + (deck.slides[0]?.section === undefined && index > 0 ? 1 : 0);
+  while (names.has(`Section ${number}`)) number++;
+  return `Section ${number}`;
+}
+
 export function markSection(source: string, deck: Deck, index: number, name: string | undefined): string {
   const slide = deck.slides[index];
   if (!slide) return source;

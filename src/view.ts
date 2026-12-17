@@ -4,7 +4,7 @@ import { drawSelection, EditorView, keymap, lineNumbers, placeholder } from '@co
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { search, searchKeymap } from '@codemirror/search';
 import type JustSimpleSlides from './main';
-import { addSlide, deckSections, DeckHistory, deleteSlide, markSection, moveSectionTo, moveSlide, moveSlideTo, parseDeck, replaceSlide, slideAt, type Deck, type Moved, type Snapshot } from './deck';
+import { addSlide, deckSections, proposeSectionName, DeckHistory, deleteSlide, markSection, moveSectionTo, moveSlide, moveSlideTo, parseDeck, replaceSlide, slideAt, type Deck, type Moved, type Snapshot } from './deck';
 import { SectionModal } from './section-modal';
 import { SlideSurface } from './surface';
 import { appendSlideNotes, readSlideAreas, updateSlideArea } from './details';
@@ -1041,7 +1041,7 @@ export class SlidesView extends TextFileView {
     if (!this.isFileLoaded() || !slide) return;
     const existing = slide.section !== undefined;
     new SectionModal(this.app, this.contentEl.ownerDocument, existing ? 'Rename section' : 'New section',
-      existing ? 'Rename' : 'Create section', slide.section ?? '', name => this.setSection(index, name)).open();
+      existing ? 'Rename' : 'Create section', existing ? slide.section || 'Section' : proposeSectionName(this.deck, index), name => this.setSection(index, name)).open();
   }
 
   private setSection(index: number, name: string | undefined): void {
