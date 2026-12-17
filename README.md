@@ -36,7 +36,7 @@ Drag the divider beside the thumbnails to change their width. Drag the divider a
 
 ## See the whole presentation
 
-Click **Slide sorter** in the toolbar to expand the thumbnails into a grid, like PowerPoint's slide sorter. Use the **Slide size** slider at the bottom to fit more slides on screen or make them easier to read. The grid adjusts to the pane width; the thumbnail size is remembered.
+Click **Slide sorter** in the toolbar to expand the thumbnails into a grid, like PowerPoint's slide sorter. Use the **Slide size** slider at the bottom, or **Ctrl/Cmd + mouse wheel** over the grid, to fit more slides on screen or make them easier to read. The grid adjusts to the pane width; the thumbnail size is remembered.
 
 Previews rescale as you switch views or change thumbnail size, including in floating windows.
 

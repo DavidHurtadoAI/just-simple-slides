@@ -309,6 +309,25 @@ export class SlidesView extends TextFileView {
       this.plugin.updateLayout({ sorterSize: Number(slider.value) });
       this.thumbnails[this.index]?.button.scrollIntoView({ block: 'nearest' });
     });
+    // Ctrl/Cmd + mouse wheel over the sorter grid changes the slide size, like the slider.
+    let wheelSave = 0;
+    this.registerDomEvent(this.rail, 'wheel', event => {
+      if (!this.sorter || !(event.ctrlKey || event.metaKey) || !event.deltaY) return;
+      event.preventDefault();
+      const step = Number(slider.step) || 20;
+      const next = Math.max(Number(slider.min), Math.min(Number(slider.max), Number(slider.value) + (event.deltaY < 0 ? step : -step)));
+      if (String(next) === slider.value) return;
+      slider.value = String(next);
+      this.clearDrag();
+      this.root.style.setProperty('--jss-sorter-size', `${next}px`);
+      this.fitViewports();
+      const win = this.contentEl.ownerDocument.defaultView!;
+      win.clearTimeout(wheelSave);
+      wheelSave = win.setTimeout(() => {
+        this.plugin.updateLayout({ sorterSize: next });
+        this.thumbnails[this.index]?.button.scrollIntoView({ block: 'nearest' });
+      }, 300);
+    }, { passive: false });
     this.verticalDivider = this.createDivider(workspace, 'vertical');
     const main = this.main = workspace.createDiv({ cls: 'jss-main' });
     const stageHeader = main.createDiv({ cls: 'jss-stage-header' });
