@@ -1,4 +1,4 @@
-import { Component, FileSystemAdapter, MarkdownView, Menu, Notice, Platform, Scope, setIcon, TextFileView, type App, type TFile, type WorkspaceLeaf } from 'obsidian';
+import { Component, MarkdownView, Menu, Notice, Platform, Scope, setIcon, TextFileView, type App, type TFile, type WorkspaceLeaf } from 'obsidian';
 import { EditorState, Text } from '@codemirror/state';
 import { drawSelection, EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view';
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
@@ -20,6 +20,9 @@ import { revealBlocks, toggleRevealStep } from './reveal';
 export const VIEW_TYPE = 'just-simple-slides';
 const activePdfExports = new WeakSet<App>();
 interface Thumbnail { button: HTMLButtonElement; caption: HTMLElement; surface: SlideSurface | null; markdown?: string; visible: boolean }
+export type ViewCommand = 'add' | 'duplicate' | 'delete' | 'up' | 'down' | 'next' | 'previous' | 'first' | 'last'
+  | 'section' | 'remove-section' | 'section-up' | 'section-down' | 'title' | 'subtitle' | 'reveal'
+  | 'notes' | 'sorter' | 'source' | 'normalize' | 'source-panel' | 'export';
 interface SectionHeader { element: HTMLElement; start: number; end: number }
 interface HeadingDraft {
   owner: Component; form: HTMLElement; input: HTMLInputElement; status: HTMLElement;
@@ -54,6 +57,7 @@ export class SlidesView extends TextFileView {
   private density!: HTMLElement;
   private sorter = false;
   private sorterButton!: HTMLButtonElement;
+  private revealButton!: HTMLButtonElement;
   private editor: EditorView | null = null;
   private surface!: SlideSurface;
   private deck: Deck = parseDeck('');
@@ -209,14 +213,8 @@ export class SlidesView extends TextFileView {
     this.sorterButton = this.button(actions, 'layout-grid', 'Toggle slide sorter', () => this.setSorter(!this.sorter), 'Slide sorter');
     this.sorterButton.setAttribute('aria-pressed', 'false');
     this.button(actions, 'file-text', 'Edit selected slide in Markdown', () => { void this.editSource(); }, 'Edit source');
-    this.button(actions, 'heading', 'Normalize headings', () => {
-      new HeadingModal(this.app, this.contentEl.ownerDocument, this.deck.presentation?.title ?? this.file?.basename ?? '', title => this.normalizeHeadings(title)).open();
-    });
-    this.button(actions, 'panel-bottom', 'Toggle slide editor', () => {
-      this.root.toggleClass('jss-hide-source', !this.root.hasClass('jss-hide-source'));
-      this.surface.scheduleFit();
-      this.editor?.requestMeasure();
-    }).addClass('jss-source-toggle');
+    this.button(actions, 'heading', 'Normalize headings', () => this.askNormalizeHeadings());
+    this.button(actions, 'panel-bottom', 'Toggle slide editor', () => this.toggleSourcePanel()).addClass('jss-source-toggle');
     this.button(actions, PLUGIN_ICON, 'Present from this slide (F5)', () => { void this.present(); }, 'Present', 'mod-cta');
     if (Platform.isDesktopApp) this.button(actions, 'printer', 'Export slides to PDF', () => { void this.exportPdf(); }, 'Export');
     const workspace = this.workspace = this.root.createDiv({ cls: 'jss-workspace' });
@@ -333,7 +331,7 @@ export class SlidesView extends TextFileView {
     const stageHeader = main.createDiv({ cls: 'jss-stage-header' });
     stageHeader.createSpan({ text: 'Slide preview' });
     this.density = stageHeader.createSpan({ cls: 'jss-density', attr: { role: 'status' } });
-    const revealButton = this.button(stageHeader, 'list-ordered', 'Reveal steps', () => this.revealMenu(revealButton), 'Reveal steps');
+    const revealButton = this.revealButton = this.button(stageHeader, 'list-ordered', 'Reveal steps', () => this.revealMenu(revealButton), 'Reveal steps');
     revealButton.setAttribute('aria-haspopup', 'menu');
     const headingButton = this.button(stageHeader, 'pencil', 'Edit title or subtitle', () => this.headingMenu(headingButton), 'Edit titles');
     headingButton.setAttribute('aria-haspopup', 'menu');
@@ -985,6 +983,57 @@ export class SlidesView extends TextFileView {
     editor.focus();
   }
 
+  /** The view's buttons and menus as commands. Returns false when an action does not apply now. */
+  runCommand(action: ViewCommand, checking: boolean): boolean {
+    if (!this.isFileLoaded() || this.player || !this.deck.slides.length) return false;
+    const count = this.deck.slides.length, index = this.index;
+    const sections = deckSections(this.deck);
+    const section = sections.findIndex(s => index >= s.start && index < s.end);
+    const editor = !this.sorter;
+    const can: Record<ViewCommand, boolean> = {
+      'add': true, 'duplicate': true, 'delete': true, 'up': index > 0, 'down': index < count - 1,
+      'next': index < count - 1, 'previous': index > 0, 'first': index > 0, 'last': index < count - 1,
+      'section': true, 'remove-section': section > 0 || sections.length === 1,
+      'section-up': section > 0, 'section-down': section >= 0 && section < sections.length - 1,
+      'title': editor && this.surface.headingsEditable, 'subtitle': editor && this.surface.headingsEditable,
+      'reveal': editor, 'notes': !this.deck.slides[index]!.areas.length,
+      'sorter': true, 'source': true, 'normalize': true, 'source-panel': editor,
+      'export': Platform.isDesktopApp,
+    };
+    if (!can[action]) return false;
+    if (checking) return true;
+    switch (action) {
+      case 'add': case 'duplicate': case 'delete': case 'up': case 'down': this.perform(action); break;
+      case 'next': this.select(index + 1); break;
+      case 'previous': this.select(index - 1); break;
+      case 'first': this.select(0); break;
+      case 'last': this.select(count - 1); break;
+      case 'section': this.editSection(index); break;
+      case 'remove-section': this.setSection(sections[section]!.start, undefined); break;
+      case 'section-up': this.reorderSection(section, section - 1); break;
+      case 'section-down': this.reorderSection(section, section + 2); break;
+      case 'title': case 'subtitle': this.editHeading(action); break;
+      case 'reveal': this.revealMenu(this.revealButton); break;
+      case 'notes': this.createSlideNotes(); break;
+      case 'sorter': this.setSorter(!this.sorter); break;
+      case 'source': void this.editSource(); break;
+      case 'normalize': this.askNormalizeHeadings(); break;
+      case 'source-panel': this.toggleSourcePanel(); break;
+      case 'export': void this.exportPdf(); break;
+    }
+    return true;
+  }
+
+  private askNormalizeHeadings(): void {
+    new HeadingModal(this.app, this.contentEl.ownerDocument, this.deck.presentation?.title ?? this.file?.basename ?? '', title => this.normalizeHeadings(title)).open();
+  }
+
+  private toggleSourcePanel(): void {
+    this.root.toggleClass('jss-hide-source', !this.root.hasClass('jss-hide-source'));
+    this.surface.scheduleFit();
+    this.editor?.requestMeasure();
+  }
+
   focusPreview(): void {
     this.attachEditorDocument();
     if (this.sorter) this.focusThumbnail();
@@ -1215,8 +1264,7 @@ export class SlidesView extends TextFileView {
 
     const doc = this.contentEl.ownerDocument;
     const win = doc.defaultView;
-    const adapter = this.app.vault.adapter;
-    if (!win || !(adapter instanceof FileSystemAdapter)) {
+    if (!win) {
       new Notice('PDF export is unavailable in this window.');
       return;
     }
@@ -1248,7 +1296,7 @@ export class SlidesView extends TextFileView {
 
       doc.documentElement.classList.add('jss-printing-pdf');
       const data = await runtime.printer.printToPDF({ printBackground: true, preferCSSPageSize: true });
-      const path = await saveUniquePdf(sourcePath, data, name => adapter.getFullPath(name), runtime.files, signal);
+      const path = await saveUniquePdf(sourcePath, data, this.app.vault, signal);
       if (!signal.aborted) new Notice('PDF saved to ' + path);
     } catch (error) {
       if (!signal.aborted) {

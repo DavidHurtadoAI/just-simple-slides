@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+**Commands for everything.** Every button and menu action is now a command: add, duplicate, delete and move slides, navigate, sections, titles, reveal steps, slide notes, Slide sorter, Edit source, Normalize headings and Export. Assign hotkeys or run them from the palette.
+
+**Obsidian CLI.** On Obsidian 1.12.2 or later, `obsidian just-simple-slides:<action>` lists and edits a presentation without opening it: add, duplicate, delete and move slides, set titles and subtitles, manage sections and reveal steps, open, present and export. See the README.
+
+**PDF export without direct file access.** The PDF is now saved through Obsidian's vault API instead of Node's `fs` module, so the plugin no longer touches the file system outside the vault API. It still never overwrites an existing file.
+
 ## 0.3.0
 
 **Reveal steps.** Show one idea at a time, a classic storytelling practice. Choose **Reveal steps → Add step before** any block; in presentation mode each advance fades in the next group and going back hides it. The slide preview shows a numbered badge (1, 2, 3...) on each block, so the order is visible at a glance. Thumbnails, Slide sorter and PDF show the complete slide. A step is one invisible `<!-- just-simple-slides:step -->` comment.

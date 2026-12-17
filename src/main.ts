@@ -1,5 +1,6 @@
-import { MarkdownView, Notice, Plugin, TFile } from 'obsidian';
-import { SlidesView, VIEW_TYPE } from './view';
+import { MarkdownView, Notice, Plugin, requireApiVersion, TFile, type CliData, type CliFlags } from 'obsidian';
+import { SlidesView, VIEW_TYPE, type ViewCommand } from './view';
+import { CLI_EDITS, CliError, runCliEdit } from './cli';
 import { slideCallout } from './details';
 import { DEFAULT_LAYOUT, readLayout, type PanelLayout } from './layout';
 import { PLUGIN_ICON } from './icon';
@@ -16,6 +17,10 @@ export default class JustSimpleSlides extends Plugin {
     this.addCommand({ id: 'edit-slides', name: 'Edit as slides', icon: PLUGIN_ICON, checkCallback: checking => this.command(checking, false) });
     this.addCommand({ id: 'present-slides', name: 'Start presentation', icon: PLUGIN_ICON, checkCallback: checking => this.command(checking, true) });
     this.addCommand({ id: 'create-slides', name: 'Create presentation', icon: PLUGIN_ICON, callback: () => { void this.create(); } });
+    for (const [id, name, icon, action] of VIEW_COMMANDS) {
+      this.addCommand({ id, name, icon, checkCallback: checking => this.app.workspace.getActiveViewOfType(SlidesView)?.runCommand(action, checking) ?? false });
+    }
+    this.registerCli();
     this.registerEvent(this.app.workspace.on('editor-change', (_editor, info) => {
       // Core clears data before clearing an editor on unload. That empty editor
       // is a lifecycle event, not an edit to the document.
@@ -64,6 +69,78 @@ export default class JustSimpleSlides extends Plugin {
     const saved = { ...this.layout };
     this.layoutSave = this.layoutSave.catch(() => {}).then(() => this.saveData(saved));
     void this.layoutSave.catch(error => console.error('Just Simple Slides: could not save panel layout', error));
+  }
+
+  /** Obsidian CLI: `obsidian just-simple-slides:<action> file=<note> ...`. */
+  private registerCli(): void {
+    const target: CliFlags = {
+      file: { value: '<name>', description: 'Note name, like a wikilink (default: the active note)' },
+      path: { value: '<path>', description: 'Note path in the vault' },
+    };
+    const slide: CliFlags = { slide: { value: '<n>', description: 'Slide number, from 1' } };
+    const register = (id: string, description: string, flags: CliFlags, run: (params: CliData) => Promise<string>) => {
+      // Obsidian 1.12.2 and later; older versions keep the palette commands only.
+      if (requireApiVersion('1.12.2')) this.registerCliHandler(id, description, { ...target, ...flags }, async params => {
+        try { return await run(params); }
+        catch (error) {
+          if (error instanceof CliError) return `Error: ${error.message}`;
+          throw error;
+        }
+      });
+    };
+    register('just-simple-slides', 'List the slides of a presentation', {}, params => this.cliEdit('list', params));
+    for (const edit of CLI_EDITS) register(`just-simple-slides:${edit.action}`, edit.description, edit.flags, params => this.cliEdit(edit.action, params));
+    register('just-simple-slides:open', 'Open a note as slides', slide, async params => {
+      const view = await this.cliView(params);
+      return `Opened ${view.file?.path ?? 'the note'} as slides.`;
+    });
+    register('just-simple-slides:present', 'Start the presentation', slide, async params => {
+      const view = await this.cliView(params);
+      await view.present();
+      return 'Presenting.';
+    });
+    register('just-simple-slides:export', 'Export the slides to PDF (desktop)', {}, async params => {
+      const view = await this.cliView(params);
+      if (!view.runCommand('export', true)) throw new CliError('PDF export is only available in the desktop app.');
+      await view.exportPdf();
+      return 'Export finished.';
+    });
+  }
+
+  private cliFile(params: CliData): TFile {
+    const value = (name: string) => params[name] === undefined || params[name] === 'true' ? undefined : params[name];
+    const path = value('path'), name = value('file');
+    const file = path !== undefined ? this.app.vault.getFileByPath(path) ?? this.app.vault.getFileByPath(`${path}.md`)
+      : name !== undefined ? this.app.metadataCache.getFirstLinkpathDest(name, '')
+        : this.app.workspace.getActiveViewOfType(SlidesView)?.file ?? this.app.workspace.getActiveFile();
+    if (!file || file.extension !== 'md') throw new CliError(path ?? name ? `No Markdown note found: ${path ?? name}` : 'No active note. Pass file=<name> or path=<path>.');
+    return file;
+  }
+
+  /** Edit the note's Markdown directly, after saving any open tab of it. */
+  private async cliEdit(action: string, params: CliData): Promise<string> {
+    const file = this.cliFile(params);
+    for (const leaf of [...this.app.workspace.getLeavesOfType(VIEW_TYPE), ...this.app.workspace.getLeavesOfType('markdown')]) {
+      if ((leaf.view instanceof SlidesView || leaf.view instanceof MarkdownView) && leaf.view.file === file) await leaf.view.save();
+    }
+    const source = await this.app.vault.read(file);
+    const result = runCliEdit(action, source, params);
+    if (result.source !== source) await this.app.vault.modify(file, result.source);
+    return result.output;
+  }
+
+  private async cliView(params: CliData): Promise<SlidesView> {
+    const file = this.cliFile(params);
+    await this.open(file);
+    const view = this.app.workspace.getActiveViewOfType(SlidesView);
+    if (!view || view.file !== file) throw new CliError('Could not open the slides.');
+    const slide = params.slide;
+    if (slide !== undefined && slide !== 'true') {
+      const number = Number(slide);
+      if (!Number.isInteger(number) || number < 1) throw new CliError('slide must be a number from 1.');
+      view.select(number - 1);
+    }
+    return view;
   }
 
   private command(checking: boolean, present: boolean): boolean {
@@ -122,3 +199,29 @@ export default class JustSimpleSlides extends Plugin {
     await this.open(file);
   }
 }
+
+/** Every button and menu action of the slide view, as a palette command. */
+const VIEW_COMMANDS: [string, string, string, ViewCommand][] = [
+  ['add-slide', 'Add slide after the current one', 'plus', 'add'],
+  ['duplicate-slide', 'Duplicate slide', 'copy', 'duplicate'],
+  ['delete-slide', 'Delete slide', 'trash-2', 'delete'],
+  ['move-slide-up', 'Move slide up', 'arrow-up', 'up'],
+  ['move-slide-down', 'Move slide down', 'arrow-down', 'down'],
+  ['next-slide', 'Go to next slide', 'chevron-right', 'next'],
+  ['previous-slide', 'Go to previous slide', 'chevron-left', 'previous'],
+  ['first-slide', 'Go to first slide', 'chevrons-left', 'first'],
+  ['last-slide', 'Go to last slide', 'chevrons-right', 'last'],
+  ['start-section', 'Start or rename a section at this slide', 'list-plus', 'section'],
+  ['remove-section', 'Remove this section (keep slides)', 'list-x', 'remove-section'],
+  ['move-section-up', 'Move section up', 'arrow-up', 'section-up'],
+  ['move-section-down', 'Move section down', 'arrow-down', 'section-down'],
+  ['edit-title', 'Edit slide title', 'heading-2', 'title'],
+  ['edit-subtitle', 'Edit slide subtitle', 'heading-3', 'subtitle'],
+  ['reveal-steps', 'Reveal steps…', 'list-ordered', 'reveal'],
+  ['create-slide-notes', 'Create slide notes', 'sticky-note', 'notes'],
+  ['toggle-sorter', 'Toggle slide sorter', 'layout-grid', 'sorter'],
+  ['edit-source', 'Edit slide in Markdown source', 'file-text', 'source'],
+  ['normalize-headings', 'Normalize headings', 'heading', 'normalize'],
+  ['toggle-slide-editor', 'Toggle slide editor panel', 'panel-bottom', 'source-panel'],
+  ['export-pdf', 'Export slides to PDF', 'printer', 'export'],
+];

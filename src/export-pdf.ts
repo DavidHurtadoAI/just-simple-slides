@@ -1,26 +1,20 @@
-type FileIdentity = { dev: number; ino: number };
-type PdfHandle = {
-  writeFile(data: Uint8Array): Promise<void>;
-  stat(): Promise<FileIdentity>;
-  close(): Promise<void>;
-};
-type PdfFiles = {
-  open(path: string, flags: 'wx'): Promise<PdfHandle>;
-  stat(path: string): Promise<FileIdentity>;
-  unlink(path: string): Promise<void>;
-};
 type PdfPrinter = {
   printToPDF(options: { printBackground: boolean; preferCSSPageSize: boolean }): Promise<Uint8Array>;
 };
+/** The part of Obsidian's Vault the export writes through. */
+export type PdfVault = {
+  getAbstractFileByPath(path: string): unknown;
+  createBinary(path: string, data: ArrayBuffer): Promise<unknown>;
+  adapter: { exists(path: string): Promise<boolean> };
+};
 
-export function pdfRuntime(win: Window): { printer: PdfPrinter; files: PdfFiles } | null {
+/** Electron's printer for this window; desktop only. */
+export function pdfRuntime(win: Window): { printer: PdfPrinter } | null {
   const host = win as Window & { require?: (id: string) => unknown };
   if (!host.require) return null;
   const electron = host.require('electron') as { remote?: { getCurrentWebContents?: () => PdfPrinter } };
   const printer = electron.remote?.getCurrentWebContents?.();
-  if (typeof printer?.printToPDF !== 'function') return null;
-  const { promises: files } = host.require('node:fs') as { promises?: PdfFiles };
-  return files ? { printer, files } : null;
+  return typeof printer?.printToPDF === 'function' ? { printer } : null;
 }
 
 function pdfPath(sourcePath: string, index: number): string {
@@ -28,34 +22,22 @@ function pdfPath(sourcePath: string, index: number): string {
   return index === 0 ? stem + '.pdf' : stem + ' ' + index + '.pdf';
 }
 
-/** Reserve and write through the same handle. Vault.createBinary checks the path
- * before writing, so an external creation between those operations could be lost. */
-export async function saveUniquePdf(
-  sourcePath: string, data: Uint8Array, fullPath: (path: string) => string, files: PdfFiles, signal: AbortSignal,
-): Promise<string> {
+/** Save next to the note through the vault API, never over an existing file. */
+export async function saveUniquePdf(sourcePath: string, data: Uint8Array, vault: PdfVault, signal: AbortSignal): Promise<string> {
+  const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
   for (let index = 0; ; index++) {
     signal.throwIfAborted();
     const destination = pdfPath(sourcePath, index);
-    const absolute = fullPath(destination);
-    let file: PdfHandle;
+    // A file the vault has not indexed yet still counts as taken.
+    if (vault.getAbstractFileByPath(destination) || await vault.adapter.exists(destination)) continue;
+    signal.throwIfAborted();
     try {
-      file = await files.open(absolute, 'wx');
+      await vault.createBinary(destination, buffer);
     } catch (error) {
-      if (typeof error === 'object' && error && 'code' in error && error.code === 'EEXIST') continue;
+      // Created by someone else since the check: take the next name.
+      const message = (error as { message?: unknown } | null)?.message;
+      if (typeof message === 'string' && /already exists/i.test(message)) continue;
       throw error;
-    }
-    try {
-      signal.throwIfAborted();
-      await file.writeFile(data);
-    } catch (error) {
-      // Clean up our own partial file. A different file may now exist at this path.
-      const [created, current] = await Promise.all([file.stat(), files.stat(absolute)]).catch(() => []);
-      if (created && current && created.dev === current.dev && created.ino === current.ino) {
-        await files.unlink(absolute).catch(() => {});
-      }
-      throw error;
-    } finally {
-      await file.close();
     }
     return destination;
   }

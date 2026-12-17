@@ -11,9 +11,6 @@ class Component {
   unload() { for (const child of this.children ?? []) child.unload(); }
 }
 class Scope { register() {} }
-class FileSystemAdapter {
-  getFullPath(path) { return path; }
-}
 class TextFileView {
   constructor(leaf) { this.app = leaf.app; }
   async save() { throw new Error('Export must not save the note'); }
@@ -30,7 +27,7 @@ class SlideSurface {
   fit() {}
   unload() { this.app.unloaded++; }
 }
-const obsidian = { Component, FileSystemAdapter, Modal: class {}, Platform: platform, Scope, Notice, TextFileView };
+const obsidian = { Component, Modal: class {}, Platform: platform, Scope, Notice, TextFileView };
 const require = createRequire(import.meta.url);
 const { outputFiles } = buildSync({
   stdin: {
@@ -56,26 +53,15 @@ const newFile = (path = 'Folder/MyDeck.md') => ({ path, basename: 'MyDeck' });
 
 function fileSystem(entries = [], options = {}) {
   const vault = new Map(entries);
-  let inode = 0;
-  const identities = new Map();
   const files = {
-    async open(path, flag) {
-      assert.equal(flag, 'wx');
-      if (vault.has(path)) throw Object.assign(new Error('Exists'), { code: 'EEXIST' });
-      const id = { dev: 1, ino: ++inode };
-      identities.set(path, id);
-      vault.set(path, null);
-      return {
-        async writeFile(data) {
-          await options.write?.(path, vault, identities);
-          vault.set(path, data);
-        },
-        async stat() { return id; },
-        async close() {},
-      };
+    getAbstractFileByPath: path => vault.has(path) ? { path } : null,
+    adapter: { exists: async path => vault.has(path) },
+    async createBinary(path, data) {
+      await options.beforeWrite?.(path, vault);
+      if (vault.has(path)) throw new Error('File already exists.');
+      await options.write?.(path, vault);
+      vault.set(path, new Uint8Array(data));
     },
-    async stat(path) { return identities.get(path); },
-    async unlink(path) { vault.delete(path); },
   };
   return { vault, files };
 }
@@ -114,9 +100,12 @@ function context({ print, entries, invalidMedia = false } = {}) {
   };
   doc.defaultView = {
     setTimeout: callback => queueMicrotask(callback),
-    require: id => id === 'electron' ? { remote: { getCurrentWebContents: () => printer } } : { promises: files },
+    require: id => {
+      assert.equal(id, 'electron', 'Export must not load Node modules');
+      return { remote: { getCurrentWebContents: () => printer } };
+    },
   };
-  const app = { vault: { adapter: new FileSystemAdapter() }, rendered: [], unloaded: 0 };
+  const app = { vault: files, rendered: [], unloaded: 0 };
   const addView = () => {
     const view = new SlidesView({ app }, { layout: { areaIndex: 0, sidebarWidth: 200, sourceRatio: 0.5 } });
     view.contentEl = { ownerDocument: doc };
@@ -141,7 +130,7 @@ test('export keeps the selected slide snapshot and leaves the Markdown buffer un
     { markdown: '# Slide 1', path: 'Folder/MyDeck.md' },
     { markdown: '# Slide 2', path: 'Folder/MyDeck.md' },
   ]);
-  assert.equal(vault.get('Folder/MyDeck.pdf'), bytes);
+  assert.deepEqual(vault.get('Folder/MyDeck.pdf'), bytes);
   assert.equal(vault.has('Different.pdf'), false);
   assert.equal(app.unloaded, 2);
   clean();
@@ -153,8 +142,8 @@ test('an existing PDF and repeated exports produce numbered copies', async () =>
   await view.exportPdf();
   assert.equal(vault.get('Folder/MyDeck.pdf'), existing);
   assert.equal(vault.get('Folder/MyDeck 1.pdf'), existing);
-  assert.equal(vault.get('Folder/MyDeck 2.pdf'), bytes);
-  assert.equal(vault.get('Folder/MyDeck 3.pdf'), bytes);
+  assert.deepEqual(vault.get('Folder/MyDeck 2.pdf'), bytes);
+  assert.deepEqual(vault.get('Folder/MyDeck 3.pdf'), bytes);
   clean();
 });
 
@@ -165,7 +154,7 @@ test('a file that appears during printing is never overwritten', async () => {
   } });
   await view.exportPdf();
   assert.equal(vault.get('Folder/MyDeck.pdf'), existing);
-  assert.equal(vault.get('Folder/MyDeck 1.pdf'), bytes);
+  assert.deepEqual(vault.get('Folder/MyDeck 1.pdf'), bytes);
   clean();
 });
 
@@ -191,7 +180,7 @@ test('an Electron print failure removes temporary print state and permits retry'
   assert.equal(vault.size, 0);
   await view.exportPdf();
   clean();
-  assert.equal(vault.get('Folder/MyDeck.pdf'), bytes);
+  assert.deepEqual(vault.get('Folder/MyDeck.pdf'), bytes);
 });
 
 test('cancelling during Electron printing never writes an output', async () => {
@@ -222,18 +211,20 @@ test('failed media prevents printing and cleans up the deck', async () => {
   clean();
 });
 
-test('a write failure removes only the file reserved by this export', async () => {
-  const { vault, files } = fileSystem([], { write: () => { throw new Error('Disk full'); } });
-  await assert.rejects(saveUniquePdf('MyDeck.md', bytes, name => name, files, signal()), /Disk full/);
-  assert.equal(vault.size, 0);
+test('a write failure is reported and never touches other files', async () => {
+  const { vault, files } = fileSystem([['MyDeck.pdf', existing]], { write: () => { throw new Error('Disk full'); } });
+  await assert.rejects(saveUniquePdf('MyDeck.md', bytes, files, signal()), /Disk full/);
+  assert.deepEqual([...vault.keys()], ['MyDeck.pdf']);
+  assert.equal(vault.get('MyDeck.pdf'), existing);
+});
 
-  const replaced = fileSystem([], { write: (path, current, identities) => {
-    current.set(path, existing);
-    identities.set(path, { dev: 1, ino: 42 });
-    throw new Error('Disk full');
+test('a file created between the check and the write is kept, and the next name is used', async () => {
+  const { vault, files } = fileSystem([], { beforeWrite: (path, current) => {
+    if (path === 'MyDeck.pdf') current.set(path, existing);
   } });
-  await assert.rejects(saveUniquePdf('MyDeck.md', bytes, name => name, replaced.files, signal()), /Disk full/);
-  assert.equal(replaced.vault.get('MyDeck.pdf'), existing);
+  assert.equal(await saveUniquePdf('MyDeck.md', bytes, files, signal()), 'MyDeck 1.pdf');
+  assert.equal(vault.get('MyDeck.pdf'), existing);
+  assert.deepEqual(vault.get('MyDeck 1.pdf'), bytes);
 });
 
 test('media waits for fonts, lazy images and diagrams before the final fit', async () => {
