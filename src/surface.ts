@@ -1,9 +1,9 @@
-import { Component, MarkdownRenderer, type App } from 'obsidian';
+import { Component, MarkdownRenderer, setIcon, type App } from 'obsidian';
 import { prepareDiagrams } from './markdown-blocks';
 import { PeleDiagram } from './diagram';
 import { loadHostPele } from './host-pele';
 import { headingSlots, prepareSlideHeadings } from './slide-headings';
-import { prepareRevealSteps, revealBlocks, type RevealBlock } from './reveal';
+import { hasSlideMarkers, prepareRevealSteps, revealBlocks, type RevealBlock } from './reveal';
 
 export const SLIDE_WIDTH = 1600;
 export const SLIDE_HEIGHT = 900;
@@ -11,7 +11,10 @@ export const SLIDE_HEIGHT = 900;
 interface RevealPart { element: HTMLElement; step: number; inert: boolean; ariaHidden: string | null }
 interface RevealState { blocks: RevealBlock[]; currentStep: () => number }
 export interface RenderOptions { stepBadges?: boolean }
-interface StepBadge { badge: HTMLElement; element: HTMLElement }
+interface StepBadge { badge: HTMLElement; element: HTMLElement; corner: 'left' | 'right' }
+/** An image or diagram that zooms to the center of the slide on click. step: the reveal step that shows it. */
+interface ZoomPart { element: HTMLElement; step: number }
+interface Zoomed { index: number; layer: HTMLElement; clone: HTMLElement; backdrop: HTMLElement; element: HTMLElement; transform: string }
 
 /** Shared renderer: editor, thumbnails, and player display exactly the same layout. */
 export class SlideSurface extends Component {
@@ -28,6 +31,8 @@ export class SlideSurface extends Component {
   private diagrams: PeleDiagram[] = [];
   private revealParts: RevealPart[] = [];
   private stepBadges: StepBadge[] = [];
+  private zoomParts: ZoomPart[] = [];
+  private zoomed: Zoomed | null = null;
   private revealAnimations = new WeakMap<HTMLElement, Animation>();
   private fitted = false;
   private disposed = false;
@@ -54,6 +59,8 @@ export class SlideSurface extends Component {
       this.diagrams = [];
       this.revealParts = [];
       this.stepBadges = [];
+      this.zoomParts = [];
+      this.zoomed = null;
       this.finishTransition?.();
       this.observer.disconnect();
       this.mutation?.disconnect();
@@ -73,7 +80,7 @@ export class SlideSurface extends Component {
     try {
       const token = `jss-${this.win.crypto.randomUUID()}`;
       // The editor preview shows every step, with a numbered badge on each revealed block.
-      const blocks = reveal?.blocks ?? (options.stepBadges && markdown.includes('just-simple-slides:step') ? revealBlocks(markdown) : undefined);
+      const blocks = reveal?.blocks ?? (hasSlideMarkers(markdown) ? revealBlocks(markdown) : undefined);
       const stageMarkdown = blocks ? prepareRevealSteps(markdown, blocks, token) : markdown;
       const withHeadings = prepareSlideHeadings(stageMarkdown, token);
       const prepared = prepareDiagrams(withHeadings, token);
@@ -124,9 +131,14 @@ export class SlideSurface extends Component {
       const text = textRegion.createDiv({ cls: 'jss-fit-content jss-text' });
       const media = body.createDiv({ cls: 'jss-media' });
       const revealParts: RevealPart[] = [];
-      let step = 0;
+      const zoomParts: ZoomPart[] = [];
+      let step = 0, highlight = false;
       const markPart = (element: HTMLElement): void => {
         if (step) revealParts.push({ element, step, inert: element.hasAttribute('inert'), ariaHidden: element.getAttribute('aria-hidden') });
+        if (highlight) {
+          element.addClass('jss-zoomable');
+          zoomParts.push({ element, step });
+        }
       };
       for (const child of [...source.childNodes]) {
         if (child.nodeType === 1) {
@@ -136,12 +148,17 @@ export class SlideSurface extends Component {
             step = Number(marker.slice(token.length + 1));
             continue;
           }
+          if (element.getAttribute('data-jss-highlight') === token) {
+            highlight = true;
+            continue;
+          }
           const figure = element.matches('.callout[data-callout="slide-figure"]');
           if (figure || element.matches('.jss-diagram')) {
             const cell = media.createDiv({ cls: 'jss-media-cell' });
             if (figure) cell.addClass('jss-figure-cell');
             cell.append(element);
             markPart(cell);
+            highlight = false;
             continue;
           }
           // Only lift standalone images. Rich mixed blocks, diagrams and embeds remain intact.
@@ -156,9 +173,11 @@ export class SlideSurface extends Component {
               cell.append(image);
               markPart(cell);
             }
+            highlight = false;
             continue;
           }
           markPart(element);
+          highlight = false;
         }
         text.append(child);
       }
@@ -187,11 +206,18 @@ export class SlideSurface extends Component {
       this.canvas = next;
       this.diagrams = diagrams;
       this.revealParts = revealParts;
+      this.zoomParts = zoomParts;
+      this.zoomed = null;
       this.stepBadges = [];
-      if (options.stepBadges && revealParts.length) {
+      if (options.stepBadges && (revealParts.length || zoomParts.length)) {
         // Created before the mutation observer starts; fit() only moves them.
         const layer = next.createDiv({ cls: 'jss-step-badges', attr: { 'aria-hidden': 'true' } });
-        this.stepBadges = revealParts.map(part => ({ element: part.element, badge: layer.createSpan({ cls: 'jss-step-badge', text: String(part.step) }) }));
+        this.stepBadges = revealParts.map(part => ({ element: part.element, corner: 'left' as const, badge: layer.createSpan({ cls: 'jss-step-badge', text: String(part.step) }) }));
+        for (const part of zoomParts) {
+          const badge = layer.createSpan({ cls: 'jss-step-badge jss-zoom-badge' });
+          setIcon(badge, 'maximize-2');
+          this.stepBadges.push({ element: part.element, corner: 'right', badge });
+        }
       }
       this.fitted = false;
       this.mutation?.disconnect();
@@ -256,16 +282,75 @@ export class SlideSurface extends Component {
     }
   }
 
+  /** The reveal step of each highlighted image or diagram, in slide order. */
+  get zoomSteps(): number[] { return this.zoomParts.map(part => part.step); }
+  get zoomedIndex(): number | null { return this.zoomed?.index ?? null; }
+
+  /** The highlighted part under a click, or -1. */
+  zoomTarget(target: EventTarget | null): number {
+    if (!(target instanceof Node)) return -1;
+    return this.zoomParts.findIndex(part => part.element.contains(target) && !part.element.classList.contains('jss-step-pending'));
+  }
+
+  /** Bring one highlighted part to the center, large, over the slide; null puts it back. */
+  zoom(index: number | null, animate = true): void {
+    const canvas = this.canvas;
+    if (!canvas || (index ?? null) === (this.zoomed?.index ?? null)) return;
+    const motion = animate && !this.win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timing = { duration: 320, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
+    const current = this.zoomed;
+    if (current) {
+      this.zoomed = null;
+      const done = (): void => { current.layer.remove(); current.element.removeClass('jss-zoom-source'); };
+      if (motion) {
+        current.backdrop.animate([{ opacity: 1 }, { opacity: 0 }], { ...timing, fill: 'forwards' });
+        const animation = current.clone.animate([{ transform: current.transform }, { transform: 'none' }], { ...timing, fill: 'forwards' });
+        animation.onfinish = done;
+        animation.oncancel = done;
+      } else done();
+    }
+    const part = index === null ? undefined : this.zoomParts[index];
+    if (!part || index === null) return;
+    const frame = canvas.getBoundingClientRect();
+    const scale = frame.width / SLIDE_WIDTH;
+    if (!scale) return;
+    const rect = part.element.getBoundingClientRect();
+    const box = { left: (rect.left - frame.left) / scale, top: (rect.top - frame.top) / scale, width: rect.width / scale, height: rect.height / scale };
+    if (!box.width || !box.height) return;
+    const visible = visibleBox(part.element, box);
+    // The largest size that fits 90% of the slide, centered.
+    const k = Math.min(SLIDE_WIDTH * 0.9 / visible.width, SLIDE_HEIGHT * 0.9 / visible.height);
+    const x = (SLIDE_WIDTH - visible.width * k) / 2 - box.left - k * (visible.left - box.left);
+    const y = (SLIDE_HEIGHT - visible.height * k) / 2 - box.top - k * (visible.top - box.top);
+    const transform = `translate(${x}px, ${y}px) scale(${k})`;
+    const layer = canvas.createDiv({ cls: 'jss-zoom-layer' });
+    const backdrop = layer.createDiv({ cls: 'jss-zoom-backdrop' });
+    const clone = part.element.cloneNode(true) as HTMLElement;
+    clone.removeAttribute('inert');
+    clone.removeAttribute('aria-hidden');
+    clone.addClass('jss-zoom-clone');
+    clone.removeClass('jss-zoomable');
+    Object.assign(clone.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, transform });
+    layer.append(clone);
+    part.element.addClass('jss-zoom-source');
+    this.zoomed = { index, layer, clone, backdrop, element: part.element, transform };
+    if (motion) {
+      backdrop.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+      clone.animate([{ transform: 'none' }, { transform }], timing);
+    }
+  }
+
   /** Put each step number just left of its block, in slide coordinates. Only styles change. */
   private placeStepBadges(canvas: HTMLElement): void {
     if (!this.stepBadges.length) return;
     const frame = canvas.getBoundingClientRect();
     const scale = frame.width / SLIDE_WIDTH;
     if (!scale) return;
-    for (const { badge, element } of this.stepBadges) {
+    for (const { badge, element, corner } of this.stepBadges) {
       const rect = element.getBoundingClientRect();
-      badge.style.left = `${Math.max(6, (rect.left - frame.left) / scale - 46)}px`;
-      badge.style.top = `${Math.max(6, (rect.top - frame.top) / scale)}px`;
+      const left = corner === 'left' ? (rect.left - frame.left) / scale - 46 : (rect.right - frame.left) / scale - 44;
+      badge.style.left = `${Math.max(6, Math.min(SLIDE_WIDTH - 42, left))}px`;
+      badge.style.top = `${Math.max(6, (rect.top - frame.top) / scale + (corner === 'right' ? 8 : 0))}px`;
     }
   }
 
@@ -364,4 +449,17 @@ export class SlideSurface extends Component {
     this.placeStepBadges(canvas);
     this.fitted = true;
   }
+}
+
+/** The part of an element its image or diagram actually covers, in slide units. */
+function visibleBox(element: HTMLElement, box: { left: number; top: number; width: number; height: number }): typeof box {
+  // A figure has a caption around its image: zoom the whole figure.
+  if (element.matches('.jss-figure-cell')) return box;
+  const image = element.querySelector('img');
+  const svg = image ? null : element.querySelector('svg');
+  const aspect = image?.naturalWidth && image.naturalHeight ? image.naturalWidth / image.naturalHeight
+    : svg?.viewBox.baseVal?.width && svg.viewBox.baseVal.height ? svg.viewBox.baseVal.width / svg.viewBox.baseVal.height : 0;
+  if (!aspect) return box;
+  const width = Math.min(box.width, box.height * aspect), height = width / aspect;
+  return { left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2, width, height };
 }

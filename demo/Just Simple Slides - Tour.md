@@ -63,11 +63,17 @@
 <!-- just-simple-slides:section Results -->
 
 > [!slide] Notes
-> Illustrative numbers. The point is the shape, not the values.
+> Illustrative numbers. The point is the shape, not the values. Click the chart to zoom in, click again to put it back.
 
 ## Less time on the slides
 
 ### More time on the story
+
+- Hours spent on boxes and fonts go down.
+- Hours spent on the story go up.
+- Click the chart to see it up close.
+
+<!-- just-simple-slides:highlight -->
 
 ![[jss-tour-chart.png]]
 

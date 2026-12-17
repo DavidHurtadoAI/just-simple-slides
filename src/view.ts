@@ -15,13 +15,13 @@ import { normalizeHeadings } from './headings';
 import { HeadingModal } from './heading-modal';
 import { changeHeading, headingSlots, headingValue, type HeadingRole } from './slide-headings';
 import { pdfRuntime, saveUniquePdf, waitForDeckMedia } from './export-pdf';
-import { revealBlocks, toggleRevealStep } from './reveal';
+import { hasSlideMarkers, revealBlocks, toggleHighlight, toggleRevealStep } from './reveal';
 
 export const VIEW_TYPE = 'just-simple-slides';
 const activePdfExports = new WeakSet<App>();
 interface Thumbnail { button: HTMLButtonElement; caption: HTMLElement; surface: SlideSurface | null; markdown?: string; visible: boolean }
 export type ViewCommand = 'add' | 'duplicate' | 'delete' | 'up' | 'down' | 'next' | 'previous' | 'first' | 'last'
-  | 'section' | 'remove-section' | 'section-up' | 'section-down' | 'title' | 'subtitle' | 'reveal'
+  | 'section' | 'remove-section' | 'section-up' | 'section-down' | 'title' | 'subtitle' | 'reveal' | 'highlight'
   | 'notes' | 'sorter' | 'source' | 'normalize' | 'source-panel' | 'export';
 interface SectionHeader { element: HTMLElement; start: number; end: number }
 interface HeadingDraft {
@@ -58,6 +58,7 @@ export class SlidesView extends TextFileView {
   private sorter = false;
   private sorterButton!: HTMLButtonElement;
   private revealButton!: HTMLButtonElement;
+  private highlightButton!: HTMLButtonElement;
   private editor: EditorView | null = null;
   private surface!: SlideSurface;
   private deck: Deck = parseDeck('');
@@ -333,6 +334,8 @@ export class SlidesView extends TextFileView {
     this.density = stageHeader.createSpan({ cls: 'jss-density', attr: { role: 'status' } });
     const revealButton = this.revealButton = this.button(stageHeader, 'list-ordered', 'Reveal steps', () => this.revealMenu(revealButton), 'Reveal steps');
     revealButton.setAttribute('aria-haspopup', 'menu');
+    const highlightButton = this.highlightButton = this.button(stageHeader, 'maximize-2', 'Zoom an image or diagram on click', () => this.highlightMenu(highlightButton), 'Highlight');
+    highlightButton.setAttribute('aria-haspopup', 'menu');
     const headingButton = this.button(stageHeader, 'pencil', 'Edit title or subtitle', () => this.headingMenu(headingButton), 'Edit titles');
     headingButton.setAttribute('aria-haspopup', 'menu');
     this.stage = main.createDiv({ cls: 'jss-stage', attr: { tabindex: '0', role: 'region', 'aria-label': 'Slide preview' } });
@@ -497,6 +500,35 @@ export class SlidesView extends TextFileView {
           this.closeHeadingDraft(false);
           this.history.record(this.snapshot());
           this.source = replaceSlide(this.source, slide, markdown);
+          this.deck = parseDeck(this.source);
+          this.loadEditor();
+          this.commitChange();
+          this.refresh(true);
+          this.focusPreview();
+        }));
+    }
+    const rect = button.getBoundingClientRect();
+    menu.showAtPosition({ x: rect.left, y: rect.bottom }, button.ownerDocument);
+  }
+
+  /** Images and diagrams that zoom to the center when clicked, or with Next, while presenting. */
+  private highlightMenu(button: HTMLElement): void {
+    if (!this.isFileLoaded() || this.sorter || this.player) return;
+    const slide = this.deck.slides[this.index]!;
+    const blocks = revealBlocks(slide.markdown).filter(block => block.media);
+    if (!blocks.length) {
+      new Notice('Add an image or a diagram to this slide to highlight it.');
+      return;
+    }
+    const menu = new Menu().setUseNativeMenu(false);
+    for (const block of blocks) {
+      const on = block.highlights.length > 0;
+      menu.addItem(item => item.setTitle(`${on ? 'Stop highlighting' : 'Highlight'} ${block.label}`)
+        .setIcon(on ? 'minimize-2' : 'maximize-2').onClick(() => {
+          if (!this.isFileLoaded() || this.deck.slides[this.index] !== slide) return;
+          this.closeHeadingDraft(false);
+          this.history.record(this.snapshot());
+          this.source = replaceSlide(this.source, slide, toggleHighlight(slide.markdown, block, this.deck.eol));
           this.deck = parseDeck(this.source);
           this.loadEditor();
           this.commitChange();
@@ -996,7 +1028,7 @@ export class SlidesView extends TextFileView {
       'section': true, 'remove-section': section > 0 || sections.length === 1,
       'section-up': section > 0, 'section-down': section >= 0 && section < sections.length - 1,
       'title': editor && this.surface.headingsEditable, 'subtitle': editor && this.surface.headingsEditable,
-      'reveal': editor, 'notes': !this.deck.slides[index]!.areas.length,
+      'reveal': editor, 'highlight': editor, 'notes': !this.deck.slides[index]!.areas.length,
       'sorter': true, 'source': true, 'normalize': true, 'source-panel': editor,
       'export': Platform.isDesktopApp,
     };
@@ -1014,6 +1046,7 @@ export class SlidesView extends TextFileView {
       case 'section-down': this.reorderSection(section, section + 2); break;
       case 'title': case 'subtitle': this.editHeading(action); break;
       case 'reveal': this.revealMenu(this.revealButton); break;
+      case 'highlight': this.highlightMenu(this.highlightButton); break;
       case 'notes': this.createSlideNotes(); break;
       case 'sorter': this.setSorter(!this.sorter); break;
       case 'source': void this.editSource(); break;
@@ -1343,6 +1376,12 @@ class Presentation extends Component {
   private renderedSequence = 0;
   private step = 0;
   private lastStep = 0;
+  /** Every stop of the current slide: reveal steps, and each highlight in and out. */
+  private timeline: { step: number; zoom: number | null }[] | null = null;
+  private position = 0;
+  private entry: 'first' | 'last' = 'first';
+  /** A highlight opened by a click outside the timeline order. */
+  private clickedZoom = false;
   private document: Document;
 
   constructor(private view: SlidesView, private deck: Deck, private index: number, private done: () => void) {
@@ -1373,6 +1412,12 @@ class Presentation extends Component {
     this.progress.createDiv({ cls: 'jss-player-progress-fill' });
     this.registerDomEvent(this.root, 'click', event => {
       if ((event.target as HTMLElement).closest('a, button, input, video, audio, iframe')) return;
+      if (this.renderedSequence === this.sequence) {
+        // A click closes an open highlight, or opens the highlighted image or diagram under it.
+        if (this.surface.zoomedIndex !== null) { this.clickZoom(null); return; }
+        const target = this.surface.zoomTarget(event.target);
+        if (target >= 0) { this.clickZoom(target); return; }
+      }
       this.go(1);
     });
     this.registerDomEvent(this.root, 'wheel', event => event.preventDefault(), { passive: false });
@@ -1412,12 +1457,53 @@ class Presentation extends Component {
   }
   private go(direction: -1 | 1): void {
     if (this.stopped) return;
+    if (this.clickedZoom) { this.clickZoom(null); return; }
+    if (this.timeline) {
+      const position = this.position + direction;
+      if (position >= 0 && position < this.timeline.length) { this.moveTo(position, direction > 0); return; }
+      const index = this.index + direction;
+      if (this.deck.slides[index]) this.show(index, direction > 0 ? 'first' : 'last');
+      return;
+    }
     const step = this.step + direction;
     if (step >= 0 && step <= this.lastStep) this.setStep(step, direction > 0);
     else {
       const index = this.index + direction;
       if (this.deck.slides[index]) this.show(index, direction > 0 ? 'first' : 'last');
     }
+  }
+
+  private moveTo(position: number, animate: boolean): void {
+    const stop = this.timeline?.[position];
+    if (!stop) return;
+    this.position = position;
+    this.setStep(stop.step, animate);
+    this.surface.zoom(stop.zoom);
+    this.updateControls();
+  }
+
+  /** Open (index) or close (null) a highlight by click, following the timeline when it matches. */
+  private clickZoom(index: number | null): void {
+    const timeline = this.timeline;
+    const next = timeline?.[this.position + 1];
+    if (!this.clickedZoom && next && next.step === this.step && next.zoom === index) { this.moveTo(this.position + 1, true); return; }
+    this.surface.zoom(index);
+    this.clickedZoom = index !== null;
+  }
+
+  /** Steps in order; after each step, every highlight it shows opens and then closes. */
+  private buildTimeline(): void {
+    const zooms = this.surface.zoomSteps;
+    if (!zooms.length) { this.timeline = null; return; }
+    const timeline: { step: number; zoom: number | null }[] = [];
+    for (let step = 0; step <= this.lastStep; step++) {
+      timeline.push({ step, zoom: null });
+      zooms.forEach((zoomStep, zoom) => { if (zoomStep === step) timeline.push({ step, zoom }, { step, zoom: null }); });
+    }
+    this.timeline = timeline;
+    const matches = timeline.map((stop, i) => stop.step === this.step ? i : -1).filter(i => i >= 0);
+    this.position = (this.entry === 'last' ? matches[matches.length - 1] : matches[0]) ?? 0;
+    this.updateControls();
   }
 
   private setStep(step: number, animate = false): void {
@@ -1431,20 +1517,26 @@ class Presentation extends Component {
     if (this.stopped) return;
     const next = Math.max(0, Math.min(index, this.deck.slides.length - 1));
     if (next === this.index && this.sequence) {
-      this.setStep(entry === 'first' ? 0 : this.lastStep);
+      if (this.clickedZoom) this.clickZoom(null);
+      if (this.timeline) this.moveTo(entry === 'first' ? 0 : this.timeline.length - 1, false);
+      else this.setStep(entry === 'first' ? 0 : this.lastStep);
       return;
     }
     this.index = next;
+    this.timeline = null;
+    this.clickedZoom = false;
+    this.entry = entry;
     const slide = this.deck.slides[this.index]!;
-    const blocks = slide.markdown.includes('just-simple-slides:step') ? revealBlocks(slide.markdown) : [];
+    const blocks = hasSlideMarkers(slide.markdown) ? revealBlocks(slide.markdown) : [];
     this.lastStep = blocks.filter(block => block.markers.length).length;
     this.step = entry === 'first' ? 0 : this.lastStep;
     const sequence = ++this.sequence;
     this.updateControls();
-    const reveal = this.lastStep ? { blocks, currentStep: () => this.step } : undefined;
+    const reveal = blocks.length ? { blocks, currentStep: () => this.step } : undefined;
     void this.surface.render(slide.markdown, this.view.file?.path ?? '', 'fade', reveal).then(() => {
       if (this.stopped || sequence !== this.sequence) return;
       this.renderedSequence = sequence;
+      this.buildTimeline();
       this.root.setAttribute('aria-label', `Slide ${this.index + 1}: ${slide.title}`);
     }).catch(error => {
       if (this.stopped || sequence !== this.sequence) return;
@@ -1460,12 +1552,14 @@ class Presentation extends Component {
     this.progress.style.setProperty('--jss-progress', String(current / count));
     this.progress.setAttribute('aria-valuenow', String(current));
     this.progress.setAttribute('aria-valuetext', `Slide ${current} of ${count}`);
-    this.previous.title = this.step > 0 ? 'Previous step' : 'Previous slide';
-    this.next.title = this.step < this.lastStep ? 'Next step' : 'Next slide';
+    const atStart = this.timeline ? this.position === 0 : this.step === 0;
+    const atEnd = this.timeline ? this.position === this.timeline.length - 1 : this.step === this.lastStep;
+    this.previous.title = atStart ? 'Previous slide' : 'Previous step';
+    this.next.title = atEnd ? 'Next slide' : 'Next step';
     this.previous.setAttribute('aria-label', this.previous.title);
     this.next.setAttribute('aria-label', this.next.title);
-    this.previous.disabled = this.index === 0 && this.step === 0;
-    this.next.disabled = current === count && this.step === this.lastStep;
+    this.previous.disabled = this.index === 0 && atStart;
+    this.next.disabled = current === count && atEnd;
   }
   refit(): void { this.surface?.scheduleFit(); }
   stop(): void {

@@ -10,7 +10,7 @@ const names = source => deckSections(parseDeck(source)).map(section => section.n
 const run = (action, source, params = {}) => runCliEdit(action, source, params);
 
 test('every CLI edit has a description and runs', () => {
-  const source = deckOf(`${mark('Intro')}\n\n## A\n\nText`, '## B\n\nMore', '## C');
+  const source = deckOf(`${mark('Intro')}\n\n## A\n\n![[a.png]]`, '## B\n\nMore', '## C');
   for (const edit of CLI_EDITS) {
     assert.ok(edit.description);
     const params = { slide: '1', to: '1', section: '1', name: 'X', text: 'T', block: '1' };
@@ -70,4 +70,12 @@ test('bad numbers explain the valid range and change nothing', () => {
   assert.throws(() => run('delete', source, { slide: '3' }), /slide must be a number from 1 to 2/);
   assert.throws(() => run('delete', source), /Missing slide/);
   assert.throws(() => run('move-section', source, { section: '1', to: '1' }), /no sections/);
+});
+
+test('highlight toggles zoom on an image block and refuses text', () => {
+  const source = deckOf('## A\n\nText\n\n![[a.png]]');
+  const on = run('highlight', source, { slide: '1', block: '2' });
+  assert.equal(run('steps', on.source, { slide: '1' }).output, '1. Text\n2. [highlight] a.png');
+  assert.equal(run('highlight', on.source, { slide: '1', block: '2' }).source, source);
+  assert.throws(() => run('highlight', source, { slide: '1', block: '1' }), /not an image or a diagram/);
 });
