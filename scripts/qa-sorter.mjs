@@ -52,7 +52,7 @@ try {
   const trust = page.getByRole('button', { name: 'Confiar en el autor y activar complementos', exact: true });
   if (await trust.count()) await trust.click();
   await page.evaluate(async ({ fixture, note }) => {
-    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/Development/just-simple-slides/qa/vault') throw Error('Refusing non-test vault');
+    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/@Nexus-dev') throw Error('Refusing non-test vault');
     await new Promise(resolve => app.workspace.onLayoutReady(resolve));
     for (const type of ['just-simple-slides', 'markdown']) for (const leaf of app.workspace.getLeavesOfType(type)) {
       if (leaf.view.file) await leaf.view.save();
@@ -192,7 +192,7 @@ try {
   await popup.keyboard.press('Escape');
   check('Escape returns from the sorter to the floating slide editor', !(await state()).sorter && await popup.locator('.jss-editor').isVisible());
   await page.evaluate(async () => { await jssSorterLeaf.view.save(); });
-  check('the final saved file is byte-for-byte intact', await readFile(`qa/vault/${note}`, 'utf8') === fixture);
+  check('the final saved file is byte-for-byte intact', await readFile(`../../@Nexus-dev/${note}`, 'utf8') === fixture);
   check('no sorter runtime errors', errors.length === 0);
   await writeFile('qa/sorter-results.json', JSON.stringify({ pass: true, normalized: !!process.env.QA_NORMALIZE_HEADINGS, checks, columns, largeColumns, smallColumns, errors }, null, 2));
 } catch (error) {

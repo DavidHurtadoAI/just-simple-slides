@@ -14,7 +14,7 @@ const source = '# Native fallback\n\n![[slides-demo.svg]]\n\n---\n\n# Ordinary M
 try {
   await context.setOffline(true);
   const version = await page.evaluate(async ({ note, source }) => {
-    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/Development/just-simple-slides/qa/vault') throw Error('Refusing non-test vault');
+    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/@Nexus-dev') throw Error('Refusing non-test vault');
     if (window.pele) throw Error('This suite requires an older host without Pele');
     for (const type of ['just-simple-slides', 'markdown']) for (const leaf of app.workspace.getLeavesOfType(type)) {
       await leaf.loadIfDeferred(); if (leaf.view.file) await leaf.view.save(); await leaf.setViewState({ type: 'empty', state: {} });
@@ -45,7 +45,7 @@ try {
   check('player keyboard navigation works without Pele', true);
   await page.keyboard.press('Escape'); await page.waitForSelector('.jss-presentation', { state: 'detached' });
   await page.evaluate(() => optionalLeaf.view.save());
-  check('fallback viewing preserves the complete Markdown file', await readFile(`qa/vault/${note}`, 'utf8') === source);
+  check('fallback viewing preserves the complete Markdown file', await readFile(`../../@Nexus-dev/${note}`, 'utf8') === source);
   check('fallback loads no HTTP resources', requests.length === 0);
   check('no older-host runtime errors', errors.length === 0);
   await writeFile('qa/pele-optional-results.json', JSON.stringify({ pass: true, version, checks, errors, requests }, null, 2));

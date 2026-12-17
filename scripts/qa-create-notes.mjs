@@ -34,7 +34,7 @@ try {
     await page.waitForFunction(() => app.plugins.plugins['just-simple-slides']);
   }
   await page.evaluate(async ({ original, note, version }) => {
-    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/Development/just-simple-slides/qa/vault') throw Error('Not test vault');
+    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/@Nexus-dev') throw Error('Not test vault');
     await new Promise(resolve => app.workspace.onLayoutReady(resolve));
     for (const type of ['just-simple-slides', 'markdown']) for (const leaf of app.workspace.getLeavesOfType(type)) {
       if (leaf.view.file) await leaf.view.save(); await leaf.setViewState({ type: 'empty', state: {} });
@@ -103,10 +103,10 @@ try {
   await page.evaluate(async () => { await jssNotesNative.view.save(); jssNotesNative.detach(); globalThis.jssNotesNative = null; });
   await create(popup).click(); await popup.keyboard.insertText('SAVED_WITHOUT_NATIVE');
   await page.evaluate(async () => { await jssNotesLeaf.view.save(); });
-  check('notes save to disk and synchronize without a native Markdown tab', await readFile(`qa/vault/${note}`, 'utf8') === await data() && (await state()).follower === await data());
+  check('notes save to disk and synchronize without a native Markdown tab', await readFile(`../../@Nexus-dev/${note}`, 'utf8') === await data() && (await state()).follower === await data());
   await popup.keyboard.press('Control+z'); await popup.keyboard.press('Control+z');
   await page.evaluate(async () => { await jssNotesLeaf.view.save(); });
-  check('the test finishes with the original file saved byte for byte', await readFile(`qa/vault/${note}`, 'utf8') === original);
+  check('the test finishes with the original file saved byte for byte', await readFile(`../../@Nexus-dev/${note}`, 'utf8') === original);
   check('no create-notes runtime errors', errors.length === 0);
   await writeFile('qa/create-notes-results.json', JSON.stringify({ pass: true, version, checks, errors }, null, 2));
 } catch (error) {

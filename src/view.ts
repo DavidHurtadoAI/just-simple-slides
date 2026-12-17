@@ -4,7 +4,8 @@ import { drawSelection, EditorView, keymap, lineNumbers, placeholder } from '@co
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { search, searchKeymap } from '@codemirror/search';
 import type JustSimpleSlides from './main';
-import { addSlide, DeckHistory, deleteSlide, moveSlide, moveSlideTo, parseDeck, replaceSlide, slideAt, type Deck, type Snapshot } from './deck';
+import { addSlide, deckSections, proposeSectionName, DeckHistory, deleteSlide, markSection, moveSectionTo, moveSlide, moveSlideTo, parseDeck, replaceSlide, slideAt, type Deck, type Moved, type Snapshot } from './deck';
+import { SectionModal } from './section-modal';
 import { SlideSurface } from './surface';
 import { appendSlideNotes, readSlideAreas, updateSlideArea } from './details';
 import { clampSize, DEFAULT_LAYOUT, sidebarBounds, sourceBounds } from './layout';
@@ -14,10 +15,12 @@ import { normalizeHeadings } from './headings';
 import { HeadingModal } from './heading-modal';
 import { changeHeading, headingSlots, headingValue, type HeadingRole } from './slide-headings';
 import { pdfRuntime, saveUniquePdf, waitForDeckMedia } from './export-pdf';
+import { revealBlocks, toggleRevealStep } from './reveal';
 
 export const VIEW_TYPE = 'just-simple-slides';
 const activePdfExports = new WeakSet<App>();
 interface Thumbnail { button: HTMLButtonElement; caption: HTMLElement; surface: SlideSurface | null; markdown?: string; visible: boolean }
+interface SectionHeader { element: HTMLElement; start: number; end: number }
 interface HeadingDraft {
   owner: Component; form: HTMLElement; input: HTMLInputElement; status: HTMLElement;
   source: string; index: number; file: TFile; role: HeadingRole;
@@ -66,6 +69,10 @@ export class SlidesView extends TextFileView {
   private renderId = 0;
   private currentPreview = '';
   private draggedIndex: number | null = null;
+  private draggedSection: number | null = null;
+  private dropJoinPrevious = false;
+  private sectionHeaders: SectionHeader[] = [];
+  private sectionKey = '';
   private dragSource: string | null = null;
   private dropBoundary: number | null = null;
   private dragY: number | null = null;
@@ -220,7 +227,7 @@ export class SlidesView extends TextFileView {
     this.addButton = this.button(railHeader, 'plus', 'Add slide after selection', () => this.perform('add'));
     this.rail = sidebar.createDiv({ cls: 'jss-rail', attr: { role: 'listbox', 'aria-label': 'Slides', tabindex: '0' } });
     this.registerDomEvent(this.rail, 'dragover', event => {
-      if (this.draggedIndex === null || this.dragSource !== this.source) return;
+      if (!this.dragging || this.dragSource !== this.source) return;
       event.preventDefault();
       event.stopPropagation();
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
@@ -236,20 +243,23 @@ export class SlidesView extends TextFileView {
       this.stopDragScroll();
     });
     this.registerDomEvent(this.rail, 'drop', event => {
-      if (this.draggedIndex === null) return;
+      if (!this.dragging) return;
       event.preventDefault();
       event.stopPropagation();
       const from = this.draggedIndex;
+      const section = this.draggedSection;
       const valid = this.dragSource === this.source;
       this.showDropPosition(event.clientX, event.clientY);
       const boundary = this.dropBoundary;
+      const joinPrevious = this.dropJoinPrevious;
       this.clearDrag();
       if (!valid || boundary === null) return;
-      this.reorderSlide(from, boundary > from ? boundary - 1 : boundary);
+      if (section !== null) this.reorderSection(section, boundary);
+      else if (from !== null) this.reorderSlide(from, boundary > from ? boundary - 1 : boundary, joinPrevious);
     });
     for (const eventName of ['dragover', 'drop'] as const) {
       this.registerDomEvent(this.root, eventName, event => {
-        if (this.draggedIndex === null || this.rail.contains(event.target as Node)) return;
+        if (!this.dragging || this.rail.contains(event.target as Node)) return;
         event.preventDefault();
         event.stopPropagation();
         if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
@@ -259,6 +269,7 @@ export class SlidesView extends TextFileView {
       }, { capture: true });
     }
     this.registerDomEvent(this.rail, 'keydown', event => {
+      if ((event.target as HTMLElement).closest('.jss-section')) return;
       if (this.sorter && (event.key === 'Enter' || event.key === 'Escape')) {
         event.preventDefault();
         event.stopPropagation();
@@ -273,13 +284,14 @@ export class SlidesView extends TextFileView {
         const columns = this.sorter && ['ArrowDown', 'ArrowUp'].includes(event.key)
           ? thumbnailColumns(this.thumbnails.map(thumb => thumb.button.getBoundingClientRect())) : 1;
         const target = event.key === 'Home' ? 0 : event.key === 'End' ? this.deck.slides.length - 1 : this.index + (next ? columns : -columns);
-        if (event.ctrlKey || event.metaKey) this.reorderSlide(this.index, Math.max(0, Math.min(target, this.deck.slides.length - 1)));
+        if (event.ctrlKey || event.metaKey) this.reorderSlide(this.index, Math.max(0, Math.min(target, this.deck.slides.length - 1)), target > this.index);
         else this.select(target);
         this.thumbnails[this.index]?.button.focus();
       }
     });
     const railFooter = this.railFooter = sidebar.createDiv({ cls: 'jss-rail-footer' });
     this.button(railFooter, 'copy', 'Duplicate slide', () => this.perform('duplicate'));
+    this.button(railFooter, 'list-plus', 'Start a section at this slide', () => this.editSection(this.index));
     this.button(railFooter, 'arrow-up', 'Move slide up', () => this.perform('up'));
     this.button(railFooter, 'arrow-down', 'Move slide down', () => this.perform('down'));
     this.button(railFooter, 'trash-2', 'Delete slide (undo with Ctrl/Cmd+Z)', () => this.perform('delete'));
@@ -297,12 +309,33 @@ export class SlidesView extends TextFileView {
       this.plugin.updateLayout({ sorterSize: Number(slider.value) });
       this.thumbnails[this.index]?.button.scrollIntoView({ block: 'nearest' });
     });
+    // Ctrl/Cmd + mouse wheel over the sorter grid changes the slide size, like the slider.
+    let wheelSave = 0;
+    this.registerDomEvent(this.rail, 'wheel', event => {
+      if (!this.sorter || !(event.ctrlKey || event.metaKey) || !event.deltaY) return;
+      event.preventDefault();
+      const step = Number(slider.step) || 20;
+      const next = Math.max(Number(slider.min), Math.min(Number(slider.max), Number(slider.value) + (event.deltaY < 0 ? step : -step)));
+      if (String(next) === slider.value) return;
+      slider.value = String(next);
+      this.clearDrag();
+      this.root.style.setProperty('--jss-sorter-size', `${next}px`);
+      this.fitViewports();
+      const win = this.contentEl.ownerDocument.defaultView!;
+      win.clearTimeout(wheelSave);
+      wheelSave = win.setTimeout(() => {
+        this.plugin.updateLayout({ sorterSize: next });
+        this.thumbnails[this.index]?.button.scrollIntoView({ block: 'nearest' });
+      }, 300);
+    }, { passive: false });
     this.verticalDivider = this.createDivider(workspace, 'vertical');
     const main = this.main = workspace.createDiv({ cls: 'jss-main' });
     const stageHeader = main.createDiv({ cls: 'jss-stage-header' });
     stageHeader.createSpan({ text: 'Slide preview' });
     this.density = stageHeader.createSpan({ cls: 'jss-density', attr: { role: 'status' } });
-    const headingButton = this.button(stageHeader, 'pencil', 'Edit title or subtitle', () => this.headingMenu(headingButton));
+    const revealButton = this.button(stageHeader, 'list-ordered', 'Reveal steps', () => this.revealMenu(revealButton), 'Reveal steps');
+    revealButton.setAttribute('aria-haspopup', 'menu');
+    const headingButton = this.button(stageHeader, 'pencil', 'Edit title or subtitle', () => this.headingMenu(headingButton), 'Edit titles');
     headingButton.setAttribute('aria-haspopup', 'menu');
     this.stage = main.createDiv({ cls: 'jss-stage', attr: { tabindex: '0', role: 'region', 'aria-label': 'Slide preview' } });
     this.registerDomEvent(this.stage, 'pointerdown', event => {
@@ -361,7 +394,7 @@ export class SlidesView extends TextFileView {
         this.focusPreview();
         return;
       }
-      if (event.key === 'Escape' && this.sorter && this.draggedIndex === null) {
+      if (event.key === 'Escape' && this.sorter && !this.dragging) {
         event.preventDefault();
         event.stopPropagation();
         this.setSorter(false);
@@ -382,6 +415,7 @@ export class SlidesView extends TextFileView {
     }, { capture: true });
     this.addAction(PLUGIN_ICON, 'Start presentation', () => { void this.present(); });
     this.loadEditor();
+    this.avoidStatusBar();
     this.applyPanelSizes();
     this.refresh(true);
   }
@@ -389,6 +423,7 @@ export class SlidesView extends TextFileView {
   onResize(): void {
     if (!this.root || this.closed) return;
     this.attachEditorDocument();
+    this.avoidStatusBar();
     if (this.sorter) this.fitViewports();
     else this.applyPanelSizes();
   }
@@ -446,26 +481,60 @@ export class SlidesView extends TextFileView {
     menu.showAtPosition({ x: rect.left, y: rect.bottom }, button.ownerDocument);
   }
 
+  private revealMenu(button: HTMLElement): void {
+    if (!this.isFileLoaded() || this.sorter || this.player) return;
+    const slide = this.deck.slides[this.index]!;
+    const blocks = revealBlocks(slide.markdown);
+    if (!blocks.length) {
+      new Notice('Add slide content before creating a reveal step.');
+      return;
+    }
+    const menu = new Menu().setUseNativeMenu(false);
+    for (const block of blocks) {
+      const remove = block.markers.length > 0;
+      menu.addItem(item => item.setTitle(`${remove ? 'Remove' : 'Add'} step before ${block.label}`)
+        .setIcon(remove ? 'minus' : 'plus').onClick(() => {
+          if (!this.isFileLoaded() || this.deck.slides[this.index] !== slide) return;
+          const markdown = toggleRevealStep(slide.markdown, block, this.deck.eol);
+          this.closeHeadingDraft(false);
+          this.history.record(this.snapshot());
+          this.source = replaceSlide(this.source, slide, markdown);
+          this.deck = parseDeck(this.source);
+          this.loadEditor();
+          this.commitChange();
+          this.refresh(true);
+          this.focusPreview();
+        }));
+    }
+    const rect = button.getBoundingClientRect();
+    menu.showAtPosition({ x: rect.left, y: rect.bottom }, button.ownerDocument);
+  }
+
   private editHeading(role: HeadingRole): void {
     if (!this.isFileLoaded() || !this.file || this.sorter || this.player || !this.surface.headingsEditable) return;
     this.closeHeadingDraft(false);
     this.history.breakGroup();
     const markdown = this.deck.slides[this.index]!.markdown;
     const owner = this.addChild(new Component());
+    // A small dialog over the preview; the field looks like the heading it edits.
     const form = this.stage.createEl('form', { cls: 'jss-heading-editor', attr: { 'aria-label': `Edit slide ${role}` } });
     owner.register(() => form.remove());
-    const label = form.createEl('label', { cls: 'jss-heading-field' });
-    label.createSpan({ text: role === 'title' ? 'Title' : 'Subtitle' });
-    const input = label.createEl('input', { cls: 'jss-heading-input', type: 'text', attr: { 'aria-label': `Slide ${role}`, spellcheck: 'true' } });
+    const card = form.createDiv({ cls: 'jss-heading-card', attr: { role: 'dialog', 'aria-label': `Edit slide ${role}` } });
+    const label = card.createEl('label', { cls: 'jss-heading-field' });
+    label.createSpan({ cls: 'jss-heading-caption', text: role === 'title' ? 'Slide title' : 'Slide subtitle' });
+    const input = label.createEl('input', { cls: `jss-heading-input jss-heading-input-${role}`, type: 'text',
+      attr: { 'aria-label': `Slide ${role}`, spellcheck: 'true', placeholder: role === 'title' ? 'Title' : 'Subtitle' } });
     input.value = headingValue(markdown, role);
-    const actions = form.createDiv({ cls: 'jss-heading-actions' });
-    this.button(actions, 'check', `Save ${role}`, () => this.applyHeadingDraft());
-    const remove = this.button(actions, 'trash-2', `Remove ${role}`, () => this.applyHeadingDraft(true));
-    remove.disabled = !headingSlots(markdown)[role === 'title' ? 0 : 1]?.heading;
-    this.button(actions, 'x', 'Cancel heading edit', () => this.closeHeadingDraft());
-    form.createSpan({ cls: 'jss-heading-hint', text: 'Enter to save · Esc to cancel' });
-    const status = form.createSpan({ cls: 'jss-heading-status', attr: { role: 'status' } });
+    const footer = card.createDiv({ cls: 'jss-heading-footer' });
+    const status = footer.createSpan({ cls: 'jss-heading-status', attr: { role: 'status' } });
     status.hidden = true;
+    footer.createSpan({ cls: 'jss-heading-hint', text: 'Enter to save · Esc to cancel' });
+    const actions = footer.createDiv({ cls: 'jss-heading-actions' });
+    const remove = this.button(actions, 'trash-2', `Remove ${role}`, () => this.applyHeadingDraft(true), 'Remove', 'jss-heading-remove');
+    remove.disabled = !headingSlots(markdown)[role === 'title' ? 0 : 1]?.heading;
+    this.button(actions, 'x', 'Cancel heading edit', () => this.closeHeadingDraft(), 'Cancel');
+    this.button(actions, 'check', `Save ${role}`, () => this.applyHeadingDraft(), 'Save', 'mod-cta');
+    owner.registerDomEvent(form, 'pointerdown', event => { if (event.target === form) { event.preventDefault(); this.closeHeadingDraft(); } });
     this.headingDraft = { owner, form, input, status, source: this.source, index: this.index, file: this.file, role };
     owner.registerDomEvent(form, 'submit', event => { event.preventDefault(); this.applyHeadingDraft(); });
     owner.registerDomEvent(form, 'keydown', event => {
@@ -581,7 +650,19 @@ export class SlidesView extends TextFileView {
     return divider;
   }
 
+  /** Obsidian's status bar floats over the bottom of the workspace. Keep our controls above it. */
+  private avoidStatusBar(): void {
+    const bar = this.root.ownerDocument.querySelector<HTMLElement>('.status-bar');
+    const app = this.root.getBoundingClientRect();
+    const rect = bar?.getBoundingClientRect();
+    const overlap = rect && rect.width && rect.height && rect.left < app.right && rect.right > app.left
+      && rect.top < app.bottom && rect.bottom > app.top ? Math.ceil(app.bottom - rect.top) : 0;
+    const value = `${Math.max(0, Math.min(overlap, 64))}px`;
+    if (this.root.style.getPropertyValue('--jss-status-bar-space') !== value) this.root.style.setProperty('--jss-status-bar-space', value);
+  }
+
   private applyPanelSizes(): void {
+    if (this.root && !this.closed) this.avoidStatusBar();
     if (!this.workspace || !this.main || !this.sourcePanel || this.sorter) return;
     const sidebar = sidebarBounds(this.workspace.clientWidth);
     const source = sourceBounds(this.main.clientHeight);
@@ -707,10 +788,11 @@ export class SlidesView extends TextFileView {
 
   private perform(action: 'add' | 'duplicate' | 'delete' | 'up' | 'down'): void {
     if (!this.isFileLoaded()) return;
-    const next = action === 'add' || action === 'duplicate' ? addSlide(this.source, this.deck, this.index, action === 'duplicate')
+    const next: Moved = action === 'add' || action === 'duplicate' ? addSlide(this.source, this.deck, this.index, action === 'duplicate')
       : action === 'delete' ? deleteSlide(this.source, this.deck, this.index)
         : moveSlide(this.source, this.deck, this.index, action === 'up' ? -1 : 1);
     if (next.source === this.source) return;
+    this.noticeRemovedSection(next);
     this.closeHeadingDraft(false);
     this.history.record(this.snapshot());
     this.source = next.source;
@@ -756,10 +838,11 @@ export class SlidesView extends TextFileView {
     this.focusEditor();
   }
 
-  private reorderSlide(from: number, target: number): void {
+  private reorderSlide(from: number, target: number, joinPrevious = false): void {
     if (!this.isFileLoaded()) return;
-    const next = moveSlideTo(this.source, this.deck, from, target);
+    const next = moveSlideTo(this.source, this.deck, from, target, joinPrevious);
     if (next.source === this.source) return;
+    this.noticeRemovedSection(next);
     this.closeHeadingDraft(false);
     this.history.record(this.snapshot());
     this.source = next.source;
@@ -771,13 +854,45 @@ export class SlidesView extends TextFileView {
     this.focusThumbnail();
   }
 
+  private get dragging(): boolean { return this.draggedIndex !== null || this.draggedSection !== null; }
+
   private showDropPosition(x: number, y: number): void {
-    const boundary = thumbnailBoundary(this.thumbnails.map(thumb => thumb.button.getBoundingClientRect()), x, y, this.sorter);
-    if (boundary === this.dropBoundary) return;
+    let boundary = thumbnailBoundary(this.thumbnails.map(thumb => thumb.button.getBoundingClientRect()), x, y, this.sorter);
+    // A pointer over a section header targets that section's first slide.
+    const over = this.sectionHeaders.find(header => {
+      const rect = header.element.getBoundingClientRect();
+      return y >= rect.top && y <= rect.bottom;
+    });
+    if (over) boundary = over.start;
+    const header = this.sectionHeaders.find(header => header.start === boundary);
+    const headerRect = header?.element.getBoundingClientRect();
+    // Above a header's middle, a slide ends the previous section; below it, it starts this one.
+    const joinPrevious = !!headerRect && y < headerRect.top + headerRect.height / 2;
+    if (this.draggedSection !== null) {
+      // Sections land only between sections. Choose the nearest section boundary.
+      const starts = [...this.sectionHeaders.map(header => header.start), this.deck.slides.length];
+      let target = 0;
+      starts.forEach((start, index) => { if (Math.abs(start - boundary) < Math.abs(starts[target]! - boundary)) target = index; });
+      if (target === this.dropBoundary) return;
+      this.clearDropPosition();
+      this.dropBoundary = target;
+      if (target === this.draggedSection || target === this.draggedSection + 1) return;
+      if (target < this.sectionHeaders.length) this.sectionHeaders[target]!.element.addClass('jss-drop-before');
+      else this.thumbnails[this.thumbnails.length - 1]?.button.addClass('jss-drop-after');
+      return;
+    }
+    if (boundary === this.dropBoundary && joinPrevious === this.dropJoinPrevious) return;
     this.clearDropPosition();
     this.dropBoundary = boundary;
-    // Dropping immediately before/after the dragged slide leaves the order alone.
-    if (boundary === this.draggedIndex || boundary === (this.draggedIndex ?? -2) + 1) return;
+    this.dropJoinPrevious = joinPrevious;
+    // Dropping immediately before/after the dragged slide leaves the order alone,
+    // unless a section header sits there: then the slide changes section.
+    if (!header && (boundary === this.draggedIndex || boundary === (this.draggedIndex ?? -2) + 1)) return;
+    if (joinPrevious) {
+      if (boundary > 0) this.thumbnails[boundary - 1]?.button.addClass('jss-drop-after');
+      else header?.element.addClass('jss-drop-before');
+      return;
+    }
     const end = boundary === this.thumbnails.length;
     this.thumbnails[end ? boundary - 1 : boundary]?.button.addClass(end ? 'jss-drop-after' : 'jss-drop-before');
   }
@@ -785,6 +900,7 @@ export class SlidesView extends TextFileView {
   private clearDropPosition(): void {
     this.rail?.querySelectorAll('.jss-drop-before, .jss-drop-after').forEach(element => element.classList.remove('jss-drop-before', 'jss-drop-after'));
     this.dropBoundary = null;
+    this.dropJoinPrevious = false;
   }
 
   private scrollDuringDrag(): void {
@@ -793,7 +909,7 @@ export class SlidesView extends TextFileView {
     this.dragWindow = win;
     this.dragFrame = win.requestAnimationFrame(() => {
       this.dragFrame = 0;
-      if (this.draggedIndex === null || this.dragY === null || this.dragX === null) return;
+      if (!this.dragging || this.dragY === null || this.dragX === null) return;
       const rect = this.rail.getBoundingClientRect();
       const edge = Math.min(48, rect.height / 4);
       const distance = this.dragY < rect.top + edge ? this.dragY - rect.top - edge
@@ -818,8 +934,9 @@ export class SlidesView extends TextFileView {
   private clearDrag(): void {
     this.stopDragScroll();
     this.clearDropPosition();
-    if (this.draggedIndex !== null) this.thumbnails[this.draggedIndex]?.button.removeClass('jss-dragging');
+    this.rail?.querySelectorAll('.jss-dragging').forEach(element => element.classList.remove('jss-dragging'));
     this.draggedIndex = null;
+    this.draggedSection = null;
     this.dragSource = null;
   }
 
@@ -893,7 +1010,8 @@ export class SlidesView extends TextFileView {
     this.counter.setText(`${this.index + 1} / ${this.deck.slides.length}`);
     this.sourceLabel.setText(`Slide ${this.index + 1}`);
     this.updateEditorTabs();
-    if (rebuild || this.thumbnails.length !== this.deck.slides.length) this.buildThumbnails();
+    const sectionKey = JSON.stringify(this.deck.slides.map(slide => slide.section ?? null));
+    if (rebuild || this.thumbnails.length !== this.deck.slides.length || sectionKey !== this.sectionKey) this.buildThumbnails();
     this.thumbnails.forEach((thumb, i) => {
       thumb.button.setAttribute('aria-selected', String(i === this.index));
       thumb.button.tabIndex = i === this.index ? 0 : -1;
@@ -904,11 +1022,111 @@ export class SlidesView extends TextFileView {
     if (this.currentPreview !== slide.markdown || rebuild) {
       this.currentPreview = slide.markdown;
       const id = ++this.renderId;
-      void this.surface.render(slide.markdown, this.file?.path ?? '').then(() => {
+      void this.surface.render(slide.markdown, this.file?.path ?? '', 'none', undefined, { stepBadges: true }).then(() => {
         if (id !== this.renderId || this.closed) return;
         this.density.setText(this.stage.querySelector('.jss-slide')?.getAttribute('data-dense') === 'true' ? 'Dense slide · content scaled to fit' : '');
       }).catch(error => this.renderError(error));
     }
+  }
+
+  private buildSectionHeader(section: number, name: string, start: number, end: number, count: number): SectionHeader {
+    const element = this.rail.createDiv({ cls: 'jss-section', attr: { draggable: count > 1 ? 'true' : 'false', title: count > 1 ? 'Drag to move the whole section' : '' } });
+    const label = element.createEl('button', { cls: 'jss-section-name', attr: { type: 'button', 'aria-label': `Section: ${name || 'Untitled section'}. Select its first slide` } });
+    label.createSpan({ text: name || 'Untitled section' });
+    label.createSpan({ cls: 'jss-section-count', text: String(end - start) });
+    label.addEventListener('click', () => this.select(start));
+    label.addEventListener('dblclick', event => { event.preventDefault(); this.editSection(start); });
+    const more = this.button(element, 'more-horizontal', 'Section options', () => this.sectionMenu(section, more));
+    element.addEventListener('contextmenu', event => { event.preventDefault(); this.sectionMenu(section, event); });
+    element.addEventListener('dragstart', event => {
+      if (!event.dataTransfer || count < 2) { event.preventDefault(); return; }
+      event.stopPropagation();
+      this.clearDrag();
+      this.history.breakGroup();
+      this.draggedSection = section;
+      this.dragSource = this.source;
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('application/x-just-simple-slides-section', String(section));
+      element.addClass('jss-dragging');
+      for (let i = start; i < end; i++) this.thumbnails[i]?.button.addClass('jss-dragging');
+    });
+    element.addEventListener('dragend', () => this.clearDrag());
+    return { element, start, end };
+  }
+
+  /** The bottom toolbar's slide actions, on right-click. */
+  private slideMenu(index: number, event: MouseEvent): void {
+    if (!this.isFileLoaded()) return;
+    const count = this.deck.slides.length;
+    const starts = this.deck.slides[index]?.section !== undefined;
+    const menu = new Menu().setUseNativeMenu(false);
+    menu.addItem(item => item.setTitle('Add slide after').setIcon('plus').onClick(() => this.perform('add')));
+    menu.addItem(item => item.setTitle('Duplicate slide').setIcon('copy').onClick(() => this.perform('duplicate')));
+    menu.addItem(item => item.setTitle(starts ? 'Rename section' : 'Start a section at this slide').setIcon(starts ? 'pencil' : 'list-plus').onClick(() => this.editSection(index)));
+    menu.addSeparator();
+    if (index > 0) menu.addItem(item => item.setTitle('Move slide up').setIcon('arrow-up').onClick(() => this.perform('up')));
+    if (index < count - 1) menu.addItem(item => item.setTitle('Move slide down').setIcon('arrow-down').onClick(() => this.perform('down')));
+    menu.addSeparator();
+    menu.addItem(item => item.setTitle('Delete slide').setIcon('trash-2').setWarning(true).onClick(() => this.perform('delete')));
+    menu.showAtMouseEvent(event);
+  }
+
+  private sectionMenu(section: number, at: HTMLElement | MouseEvent): void {
+    if (!this.isFileLoaded()) return;
+    const header = this.sectionHeaders[section];
+    if (!header) return;
+    const menu = new Menu().setUseNativeMenu(false);
+    menu.addItem(item => item.setTitle('Rename section').setIcon('pencil').onClick(() => this.editSection(header.start)));
+    if (section > 0) menu.addItem(item => item.setTitle('Move section up').setIcon('arrow-up').onClick(() => this.reorderSection(section, section - 1)));
+    if (section < this.sectionHeaders.length - 1) menu.addItem(item => item.setTitle('Move section down').setIcon('arrow-down').onClick(() => this.reorderSection(section, section + 2)));
+    // The first section holds the opening slides while other sections exist.
+    if (section > 0 || this.sectionHeaders.length === 1) {
+      menu.addItem(item => item.setTitle('Remove section (keep slides)').setIcon('list-x').onClick(() => this.setSection(header.start, undefined)));
+    }
+    if (at instanceof MouseEvent) menu.showAtMouseEvent(at);
+    else {
+      const rect = at.getBoundingClientRect();
+      menu.showAtPosition({ x: rect.left, y: rect.bottom }, at.ownerDocument);
+    }
+  }
+
+  /** Name a new section starting at this slide, or rename the one that starts there. */
+  private editSection(index: number): void {
+    const slide = this.deck.slides[index];
+    if (!this.isFileLoaded() || !slide) return;
+    const existing = slide.section !== undefined;
+    new SectionModal(this.app, this.contentEl.ownerDocument, existing ? 'Rename section' : 'New section',
+      existing ? 'Rename' : 'Create section', existing ? slide.section || 'Section' : proposeSectionName(this.deck, index), name => this.setSection(index, name)).open();
+  }
+
+  private setSection(index: number, name: string | undefined): void {
+    if (!this.isFileLoaded()) return;
+    const source = markSection(this.source, this.deck, index, name);
+    if (source === this.source) return;
+    this.applyStructureChange(source, index);
+  }
+
+  private reorderSection(section: number, before: number): void {
+    if (!this.isFileLoaded()) return;
+    const next = moveSectionTo(this.source, this.deck, section, before);
+    if (next.source === this.source) return;
+    this.applyStructureChange(next.source, next.index);
+  }
+
+  private applyStructureChange(source: string, index: number): void {
+    this.closeHeadingDraft(false);
+    this.history.record(this.snapshot());
+    this.source = source;
+    this.deck = parseDeck(source);
+    this.index = Math.min(index, this.deck.slides.length - 1);
+    this.loadEditor();
+    this.commitChange();
+    this.refresh(true);
+    this.focusThumbnail();
+  }
+
+  private noticeRemovedSection(moved: Moved): void {
+    if (moved.removedSection !== undefined) new Notice(`Section “${moved.removedSection || 'Untitled section'}” had no slides left and was removed. Undo with Ctrl/Cmd+Z.`);
   }
 
   private buildThumbnails(): void {
@@ -918,7 +1136,12 @@ export class SlidesView extends TextFileView {
     if (this.thumbOwner) this.removeChild(this.thumbOwner);
     this.thumbOwner = this.addChild(new Component());
     this.rail.empty();
+    this.sectionKey = JSON.stringify(this.deck.slides.map(slide => slide.section ?? null));
+    const sections = deckSections(this.deck);
+    this.sectionHeaders = [];
     this.thumbnails = this.deck.slides.map((slide, i) => {
+      const section = sections.findIndex(section => section.start === i);
+      if (section >= 0) this.sectionHeaders.push(this.buildSectionHeader(section, sections[section]!.name, i, sections[section]!.end, sections.length));
       const button = this.rail.createEl('button', { cls: 'jss-thumbnail', attr: { role: 'option', type: 'button', draggable: 'true', title: 'Drag to reorder', 'aria-selected': String(i === this.index) } });
       button.dataset.index = String(i);
       const frame = button.createDiv({ cls: 'jss-thumb-frame', attr: { 'aria-hidden': 'true' } });
@@ -927,6 +1150,11 @@ export class SlidesView extends TextFileView {
       const caption = captionRow.createSpan({ text: slide.title });
       button.addEventListener('click', () => this.select(i));
       button.addEventListener('dblclick', () => { if (this.sorter) this.setSorter(false); });
+      button.addEventListener('contextmenu', event => {
+        event.preventDefault();
+        this.select(i);
+        this.slideMenu(i, event);
+      });
       button.addEventListener('dragstart', event => {
         if (!event.dataTransfer || this.deck.slides.length < 2) { event.preventDefault(); return; }
         event.stopPropagation();
@@ -1064,6 +1292,9 @@ class Presentation extends Component {
   private scope: Scope;
   private scopePushed = false;
   private sequence = 0;
+  private renderedSequence = 0;
+  private step = 0;
+  private lastStep = 0;
   private document: Document;
 
   constructor(private view: SlidesView, private deck: Deck, private index: number, private done: () => void) {
@@ -1073,7 +1304,7 @@ class Presentation extends Component {
     for (const key of ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter']) this.scope.register([], key, () => { this.go(1); return false; });
     for (const key of ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace']) this.scope.register([], key, () => { this.go(-1); return false; });
     this.scope.register([], 'Home', () => { this.show(0); return false; });
-    this.scope.register([], 'End', () => { this.show(this.deck.slides.length - 1); return false; });
+    this.scope.register([], 'End', () => { this.show(this.deck.slides.length - 1, 'last'); return false; });
     this.scope.register([], 'Escape', () => { this.stop(); return false; });
   }
 
@@ -1131,26 +1362,62 @@ class Presentation extends Component {
     button.addEventListener('click', action);
     return button;
   }
-  private go(direction: number): void { this.show(this.index + direction); }
-  private show(index: number): void {
+  private go(direction: -1 | 1): void {
+    if (this.stopped) return;
+    const step = this.step + direction;
+    if (step >= 0 && step <= this.lastStep) this.setStep(step, direction > 0);
+    else {
+      const index = this.index + direction;
+      if (this.deck.slides[index]) this.show(index, direction > 0 ? 'first' : 'last');
+    }
+  }
+
+  private setStep(step: number, animate = false): void {
+    if (step === this.step) return;
+    this.step = step;
+    if (this.renderedSequence === this.sequence) this.surface.showStep(step, animate);
+    this.updateControls();
+  }
+
+  private show(index: number, entry: 'first' | 'last' = 'first'): void {
     if (this.stopped) return;
     const next = Math.max(0, Math.min(index, this.deck.slides.length - 1));
-    if (next === this.index && this.sequence) return;
+    if (next === this.index && this.sequence) {
+      this.setStep(entry === 'first' ? 0 : this.lastStep);
+      return;
+    }
     this.index = next;
     const slide = this.deck.slides[this.index]!;
+    const blocks = slide.markdown.includes('just-simple-slides:step') ? revealBlocks(slide.markdown) : [];
+    this.lastStep = blocks.filter(block => block.markers.length).length;
+    this.step = entry === 'first' ? 0 : this.lastStep;
     const sequence = ++this.sequence;
-    this.counter.setText(`${this.index + 1} / ${this.deck.slides.length}`);
-    this.progress.style.setProperty('--jss-progress', String((this.index + 1) / this.deck.slides.length));
-    this.progress.setAttribute('aria-valuenow', String(this.index + 1));
-    this.progress.setAttribute('aria-valuetext', `Slide ${this.index + 1} of ${this.deck.slides.length}`);
-    this.previous.disabled = this.index === 0;
-    this.next.disabled = this.index === this.deck.slides.length - 1;
-    void this.surface.render(slide.markdown, this.view.file?.path ?? '', 'fade').then(() => {
-      if (!this.stopped && sequence === this.sequence) this.root.setAttribute('aria-label', `Slide ${this.index + 1}: ${slide.title}`);
+    this.updateControls();
+    const reveal = this.lastStep ? { blocks, currentStep: () => this.step } : undefined;
+    void this.surface.render(slide.markdown, this.view.file?.path ?? '', 'fade', reveal).then(() => {
+      if (this.stopped || sequence !== this.sequence) return;
+      this.renderedSequence = sequence;
+      this.root.setAttribute('aria-label', `Slide ${this.index + 1}: ${slide.title}`);
     }).catch(error => {
       if (this.stopped || sequence !== this.sequence) return;
       console.error('Just Simple Slides:', error); new Notice('Could not render this slide.');
     });
+  }
+
+  private updateControls(): void {
+    const current = this.index + 1;
+    const count = this.deck.slides.length;
+    const stepLabel = this.lastStep ? ` · Step ${this.step + 1} / ${this.lastStep + 1}` : '';
+    this.counter.setText(`${current} / ${count}${stepLabel}`);
+    this.progress.style.setProperty('--jss-progress', String(current / count));
+    this.progress.setAttribute('aria-valuenow', String(current));
+    this.progress.setAttribute('aria-valuetext', `Slide ${current} of ${count}`);
+    this.previous.title = this.step > 0 ? 'Previous step' : 'Previous slide';
+    this.next.title = this.step < this.lastStep ? 'Next step' : 'Next slide';
+    this.previous.setAttribute('aria-label', this.previous.title);
+    this.next.setAttribute('aria-label', this.next.title);
+    this.previous.disabled = this.index === 0 && this.step === 0;
+    this.next.disabled = current === count && this.step === this.lastStep;
   }
   refit(): void { this.surface?.scheduleFit(); }
   stop(): void {

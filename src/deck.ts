@@ -2,6 +2,7 @@ import { readSlideAreas, slideCallout, type SlideArea } from './details.ts';
 import { readPresentationTitle, type PresentationTitle } from './presentation-title.ts';
 import { protectedMarkdown } from './markdown-blocks.ts';
 import { headingValue } from './slide-headings.ts';
+import { listSections, readSection, setSection, type Section } from './sections.ts';
 
 export interface Slide {
   start: number;
@@ -9,6 +10,8 @@ export interface Slide {
   markdown: string;
   title: string;
   areas: SlideArea[];
+  /** Present when this slide starts a section. */
+  section?: string;
 }
 export interface Deck { slides: Slide[]; eol: string; prefixEnd: number; presentation?: PresentationTitle }
 
@@ -47,8 +50,11 @@ export function parseDeck(source: string): Deck {
 function makeSlide(source: string, start: number, end: number, index: number): Slide {
   const markdown = source.slice(start, end);
   const title = headingValue(markdown, 'title');
-  return { start, end, markdown, title: title || `Slide ${index + 1}`, areas: readSlideAreas(markdown) };
+  const section = readSection(markdown);
+  return { start, end, markdown, title: title || `Slide ${index + 1}`, areas: readSlideAreas(markdown), ...section === undefined ? {} : { section } };
 }
+
+export function deckSections(deck: Deck): Section[] { return listSections(deck.slides.map(slide => slide.section)); }
 
 export function slideAt(deck: Deck, offset: number): number {
   for (let i = deck.slides.length - 1; i >= 0; i--) if (offset >= deck.slides[i]!.start) return i;
@@ -66,7 +72,7 @@ export function replaceSlide(source: string, slide: Slide, markdown: string): st
 export function addSlide(source: string, deck: Deck, index: number, duplicate = false): { source: string; index: number } {
   const slide = deck.slides[index]!;
   const e = deck.eol;
-  const markdown = duplicate ? slide.markdown.trim() : slideCallout('Notes', 'Type: content' + e + e + 'Presenter notes go here.', e) + e + e + '## New slide' + e + e + 'Start writing here.';
+  const markdown = duplicate ? setSection(slide.markdown, undefined, e).trim() : slideCallout('Notes', 'Type: content' + e + e + 'Presenter notes go here.', e) + e + e + '## New slide' + e + e + 'Start writing here.';
   const before = source.slice(0, slide.end).replace(/(?:\r\n|\n|\r)*$/, '');
   const after = source.slice(slide.end);
   return { source: before + e + e + '---' + e + e + markdown + e + e + after, index: index + 1 };
@@ -75,29 +81,112 @@ export function addSlide(source: string, deck: Deck, index: number, duplicate = 
 export function deleteSlide(source: string, deck: Deck, index: number): { source: string; index: number } {
   const current = deck.slides[index]!;
   if (deck.slides.length === 1) return { source: source.slice(0, deck.prefixEnd), index: 0 };
-  const start = index ? deck.slides[index - 1]!.end : current.start;
-  const end = index ? current.end : deck.slides[1]!.start;
+  const next = deck.slides[index + 1];
+  if (current.section !== undefined && next && next.section === undefined) {
+    // The section keeps its place: the next slide now starts it.
+    source = replaceSlide(source, next, setSection(next.markdown, current.section, deck.eol));
+    deck = parseDeck(source);
+  }
+  const slide = deck.slides[index]!;
+  const start = index ? deck.slides[index - 1]!.end : slide.start;
+  const end = index ? slide.end : deck.slides[1]!.start;
   return { source: source.slice(0, start) + source.slice(end), index: Math.min(index, deck.slides.length - 2) };
 }
 
-export function moveSlide(source: string, deck: Deck, index: number, direction: -1 | 1): { source: string; index: number } {
-  return moveSlideTo(source, deck, index, index + direction);
+export function moveSlide(source: string, deck: Deck, index: number, direction: -1 | 1): Moved {
+  // Stepping down past a section boundary joins the next section at its start.
+  return moveSlideTo(source, deck, index, index + direction, direction === 1);
 }
 
-/** Move a whole slide to its final zero-based index, including its private notes. */
-export function moveSlideTo(source: string, deck: Deck, index: number, target: number): { source: string; index: number } {
+export interface Moved { source: string; index: number; removedSection?: string }
+
+/**
+ * Move a whole slide to its final zero-based index, including its private notes.
+ * Sections stay in place: the slide joins the section where it lands. With
+ * joinPrevious, a slide placed exactly at a section start ends the previous section.
+ * A section left without slides disappears, and is reported.
+ */
+export function moveSlideTo(source: string, deck: Deck, index: number, target: number, joinPrevious = false): Moved {
   if (!Number.isInteger(index) || !Number.isInteger(target) || !deck.slides[index]
-    || target < 0 || target >= deck.slides.length || index === target) return { source, index };
-  const order = [...deck.slides];
-  const [slide] = order.splice(index, 1);
-  order.splice(target, 0, slide!);
+    || target < 0 || target >= deck.slides.length) return { source, index };
+  const order = deck.slides.map((_, i) => i).filter(i => i !== index);
+  const names = deck.slides.map(slide => slide.section);
+  const moved = names[index];
+  let removedSection: string | undefined;
+  names[index] = undefined;
+  if (moved !== undefined) {
+    const next = index + 1;
+    if (next < names.length && names[next] === undefined) names[next] = moved;
+    else removedSection = moved;
+  }
+  const after = order[target];
+  if (after !== undefined && names[after] !== undefined && !joinPrevious) {
+    names[index] = names[after];
+    names[after] = undefined;
+  }
+  order.splice(target, 0, index);
+  // With sections, the first slide always starts one: slides moved above it join it.
+  const firstNamed = order.findIndex(i => names[i] !== undefined);
+  if (firstNamed > 0 && deck.slides[0]!.section !== undefined) {
+    names[order[0]!] = names[order[firstNamed]!];
+    names[order[firstNamed]!] = undefined;
+  }
+  return { source: arrange(source, deck, order, names), index: target, ...removedSection === undefined ? {} : { removedSection } };
+}
+
+/** Move a whole section, with all its slides, before another section (or to the end). */
+export function moveSectionTo(source: string, deck: Deck, section: number, before: number): { source: string; index: number } {
+  const sections = deckSections(deck);
+  const current = sections[section];
+  if (!current || before < 0 || before > sections.length || before === section || before === section + 1) {
+    return { source, index: current?.start ?? 0 };
+  }
+  const range = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i);
+  const block = range(current.start, current.end);
+  const rest = range(0, deck.slides.length).filter(i => i < current.start || i >= current.end);
+  const at = before === sections.length ? rest.length : rest.indexOf(sections[before]!.start);
+  const order = [...rest.slice(0, at), ...block, ...rest.slice(at)];
+  return { source: arrange(source, deck, order, deck.slides.map(slide => slide.section)), index: order.indexOf(current.start) };
+}
+
+/** Change the slide at index into a section start, or rename its section. */
+export const DEFAULT_SECTION = 'Section 1';
+
+/**
+ * Like PowerPoint, once a deck has sections every slide belongs to one. The first
+ * section added after slide 1 also starts a default section at the first slide.
+ * The first section cannot be removed while others exist.
+ */
+/** A proposed name for a new section starting at index: "Section N", by position, never repeated. */
+export function proposeSectionName(deck: Deck, index: number): string {
+  const sections = deckSections(deck);
+  const names = new Set(sections.map(section => section.name));
+  if (deck.slides[0]?.section === undefined && index > 0) names.add(DEFAULT_SECTION);
+  let number = sections.filter(section => section.start < index).length + 1 + (deck.slides[0]?.section === undefined && index > 0 ? 1 : 0);
+  while (names.has(`Section ${number}`)) number++;
+  return `Section ${number}`;
+}
+
+export function markSection(source: string, deck: Deck, index: number, name: string | undefined): string {
+  const slide = deck.slides[index];
+  if (!slide) return source;
+  if (name === undefined && index === 0 && deckSections(deck).length > 1) return source;
+  const marked = replaceSlide(source, slide, setSection(slide.markdown, name, deck.eol));
+  const first = deck.slides[0]!;
+  if (name === undefined || index === 0 || first.section !== undefined) return marked;
+  return replaceSlide(marked, first, setSection(first.markdown, DEFAULT_SECTION, deck.eol));
+}
+
+/** Rebuild slides in a new order, keeping separators in place and touching only changed section markers. */
+function arrange(source: string, deck: Deck, order: number[], names: (string | undefined)[]): string {
   const separators = deck.slides.slice(0, -1).map((slide, i) => source.slice(slide.end, deck.slides[i + 1]!.start));
-  const content = order.map((slide, i) => {
-    const body = i < order.length - 1 && slide.markdown && !/[\r\n]$/.test(slide.markdown)
-      ? slide.markdown + deck.eol : slide.markdown;
+  const content = order.map((original, i) => {
+    const slide = deck.slides[original]!;
+    const markdown = names[original] === slide.section ? slide.markdown : setSection(slide.markdown, names[original], deck.eol);
+    const body = i < order.length - 1 && markdown && !/[\r\n]$/.test(markdown) ? markdown + deck.eol : markdown;
     return body + (separators[i] ?? '');
   }).join('');
-  return { source: source.slice(0, deck.prefixEnd) + content, index: target };
+  return source.slice(0, deck.prefixEnd) + content;
 }
 
 export interface Snapshot { source: string; index: number; anchor: number; head: number; areaIndex?: number }

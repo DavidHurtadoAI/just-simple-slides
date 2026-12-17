@@ -3,9 +3,15 @@ import { prepareDiagrams } from './markdown-blocks';
 import { PeleDiagram } from './diagram';
 import { loadHostPele } from './host-pele';
 import { headingSlots, prepareSlideHeadings } from './slide-headings';
+import { prepareRevealSteps, revealBlocks, type RevealBlock } from './reveal';
 
 export const SLIDE_WIDTH = 1600;
 export const SLIDE_HEIGHT = 900;
+
+interface RevealPart { element: HTMLElement; step: number; inert: boolean; ariaHidden: string | null }
+interface RevealState { blocks: RevealBlock[]; currentStep: () => number }
+export interface RenderOptions { stepBadges?: boolean }
+interface StepBadge { badge: HTMLElement; element: HTMLElement }
 
 /** Shared renderer: editor, thumbnails, and player display exactly the same layout. */
 export class SlideSurface extends Component {
@@ -20,6 +26,9 @@ export class SlideSurface extends Component {
   private frame = 0;
   private win: NonNullable<Document['defaultView']>;
   private diagrams: PeleDiagram[] = [];
+  private revealParts: RevealPart[] = [];
+  private stepBadges: StepBadge[] = [];
+  private revealAnimations = new WeakMap<HTMLElement, Animation>();
   private fitted = false;
   private disposed = false;
   private fontDocument: Document;
@@ -43,6 +52,8 @@ export class SlideSurface extends Component {
       this.sequence++;
       this.disposed = true;
       this.diagrams = [];
+      this.revealParts = [];
+      this.stepBadges = [];
       this.finishTransition?.();
       this.observer.disconnect();
       this.mutation?.disconnect();
@@ -53,7 +64,7 @@ export class SlideSurface extends Component {
     });
   }
 
-  async render(markdown: string, path: string, transition: 'none' | 'fade' = 'none'): Promise<void> {
+  async render(markdown: string, path: string, transition: 'none' | 'fade' = 'none', reveal?: RevealState, options: RenderOptions = {}): Promise<void> {
     if (this.disposed) return;
     const sequence = ++this.sequence;
     const component = this.addChild(new Component());
@@ -61,7 +72,10 @@ export class SlideSurface extends Component {
     const source = next.createDiv();
     try {
       const token = `jss-${this.win.crypto.randomUUID()}`;
-      const withHeadings = prepareSlideHeadings(markdown, token);
+      // The editor preview shows every step, with a numbered badge on each revealed block.
+      const blocks = reveal?.blocks ?? (options.stepBadges && markdown.includes('just-simple-slides:step') ? revealBlocks(markdown) : undefined);
+      const stageMarkdown = blocks ? prepareRevealSteps(markdown, blocks, token) : markdown;
+      const withHeadings = prepareSlideHeadings(stageMarkdown, token);
       const prepared = prepareDiagrams(withHeadings, token);
       const pele = prepared.diagrams.length ? await loadHostPele() : null;
       if (sequence !== this.sequence) { this.removeChild(component); next.remove(); return; }
@@ -109,11 +123,25 @@ export class SlideSurface extends Component {
       const textRegion = body.createDiv({ cls: 'jss-text-region' });
       const text = textRegion.createDiv({ cls: 'jss-fit-content jss-text' });
       const media = body.createDiv({ cls: 'jss-media' });
+      const revealParts: RevealPart[] = [];
+      let step = 0;
+      const markPart = (element: HTMLElement): void => {
+        if (step) revealParts.push({ element, step, inert: element.hasAttribute('inert'), ariaHidden: element.getAttribute('aria-hidden') });
+      };
       for (const child of [...source.childNodes]) {
         if (child.nodeType === 1) {
           const element = child as HTMLElement;
-          if (element.matches('.jss-diagram')) {
-            media.createDiv({ cls: 'jss-media-cell' }).append(element);
+          const marker = element.getAttribute('data-jss-step');
+          if (marker?.startsWith(`${token}-`)) {
+            step = Number(marker.slice(token.length + 1));
+            continue;
+          }
+          const figure = element.matches('.callout[data-callout="slide-figure"]');
+          if (figure || element.matches('.jss-diagram')) {
+            const cell = media.createDiv({ cls: 'jss-media-cell' });
+            if (figure) cell.addClass('jss-figure-cell');
+            cell.append(element);
+            markPart(cell);
             continue;
           }
           // Only lift standalone images. Rich mixed blocks, diagrams and embeds remain intact.
@@ -123,9 +151,14 @@ export class SlideSurface extends Component {
             // Separate each image so a paragraph containing several images forms a gallery.
             const topImages = element.matches('img, .image-embed') ? [element]
               : [...element.querySelectorAll('.image-embed, img')].filter(image => !image.parentElement?.closest('.image-embed'));
-            for (const image of topImages) media.createDiv({ cls: 'jss-media-cell' }).append(image);
+            for (const image of topImages) {
+              const cell = media.createDiv({ cls: 'jss-media-cell' });
+              cell.append(image);
+              markPart(cell);
+            }
             continue;
           }
+          markPart(element);
         }
         text.append(child);
       }
@@ -153,6 +186,13 @@ export class SlideSurface extends Component {
       this.rendered = component;
       this.canvas = next;
       this.diagrams = diagrams;
+      this.revealParts = revealParts;
+      this.stepBadges = [];
+      if (options.stepBadges && revealParts.length) {
+        // Created before the mutation observer starts; fit() only moves them.
+        const layer = next.createDiv({ cls: 'jss-step-badges', attr: { 'aria-hidden': 'true' } });
+        this.stepBadges = revealParts.map(part => ({ element: part.element, badge: layer.createSpan({ cls: 'jss-step-badge', text: String(part.step) }) }));
+      }
       this.fitted = false;
       this.mutation?.disconnect();
       // Includes delayed Markdown postprocessors, resolved local embeds, math and diagrams.
@@ -161,6 +201,7 @@ export class SlideSurface extends Component {
       component.registerDomEvent(next, 'load', () => this.scheduleFit(), true);
       component.registerDomEvent(next, 'error', () => this.scheduleFit(), true);
       this.fit();
+      if (reveal) this.showStep(reveal.currentStep());
       next.removeClass('jss-preparing');
       if (previous && previousComponent && transition === 'fade'
         && !this.win.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -193,6 +234,38 @@ export class SlideSurface extends Component {
       this.removeChild(component);
       next.remove();
       throw error;
+    }
+  }
+
+  showStep(step: number, animate = false): void {
+    const motion = animate && !this.win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const part of this.revealParts) {
+      const { element } = part;
+      const pending = part.step > step;
+      if (pending === element.classList.contains('jss-step-pending')) continue;
+      this.revealAnimations.get(element)?.cancel();
+      element.classList.toggle('jss-step-pending', pending);
+      element.toggleAttribute('inert', pending || part.inert);
+      const ariaHidden = pending ? 'true' : part.ariaHidden;
+      if (ariaHidden !== null) element.setAttribute('aria-hidden', ariaHidden);
+      else element.removeAttribute('aria-hidden');
+      if (!pending && motion) {
+        const animation = element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease-out' });
+        this.revealAnimations.set(element, animation);
+      }
+    }
+  }
+
+  /** Put each step number just left of its block, in slide coordinates. Only styles change. */
+  private placeStepBadges(canvas: HTMLElement): void {
+    if (!this.stepBadges.length) return;
+    const frame = canvas.getBoundingClientRect();
+    const scale = frame.width / SLIDE_WIDTH;
+    if (!scale) return;
+    for (const { badge, element } of this.stepBadges) {
+      const rect = element.getBoundingClientRect();
+      badge.style.left = `${Math.max(6, (rect.left - frame.left) / scale - 46)}px`;
+      badge.style.top = `${Math.max(6, (rect.top - frame.top) / scale)}px`;
     }
   }
 
@@ -288,6 +361,7 @@ export class SlideSurface extends Component {
       diagram.fit();
       if (diagram.dense) canvas.dataset.dense = 'true';
     }
+    this.placeStepBadges(canvas);
     this.fitted = true;
   }
 }

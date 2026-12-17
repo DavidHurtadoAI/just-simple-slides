@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0
+
+**Reveal steps.** Show one idea at a time, a classic storytelling practice. Choose **Reveal steps → Add step before** any block; in presentation mode each advance fades in the next group and going back hides it. The slide preview shows a numbered badge (1, 2, 3...) on each block, so the order is visible at a glance. Thumbnails, Slide sorter and PDF show the complete slide. A step is one invisible `<!-- just-simple-slides:step -->` comment.
+
+**Sections.** Group slides like PowerPoint and move the story in larger pieces.
+
+- Start a section at the selected slide; the name field proposes **Section 2**, **Section 3**... Starting the first section mid-deck also creates **Section 1** for the opening slides, so every slide belongs to a section.
+- Drag a section header to move the whole section with its slides, images and private notes. The header menu renames, moves up/down or removes a section (keeping its slides). Works in the rail and in Slide sorter, with undo.
+- Moving, duplicating or deleting single slides keeps sections in place. A section is one invisible `<!-- just-simple-slides:section Name -->` comment at the top of its first slide.
+
+**Editing.**
+
+- Right-click a slide, in the rail or in Slide sorter, for the toolbar actions: add after, duplicate, start or rename a section, move up/down and delete.
+- **Edit titles** is now a labeled button and opens a centered dialog with a large field styled like the heading, plus Save, Cancel and Remove.
+- In Slide sorter, Ctrl/Cmd + mouse wheel changes the slide size.
+- The bottom toolbar stays above Obsidian's floating status bar.
+
+**Documentation.** A visual README with light and dark screenshots, two themes (Iridium and Lanternwood), and animations of reveal steps and of switching light/dark while presenting. The tour presentation is in `demo/`.
+
 ## 0.2.11
 
 - Export the current slide deck to a PDF in desktop Obsidian, with one 16:9 page per slide and the current theme, local images and diagrams. Private slide notes stay outside the PDF.

@@ -38,7 +38,7 @@ try {
   const cancel = page.locator('.modal').getByRole('button', { name: 'Cancel', exact: true });
   if (await cancel.count()) await cancel.click();
   await page.evaluate(async ({ note, original }) => {
-    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/Development/just-simple-slides/qa/vault') throw Error('Not test vault');
+    if (app.vault.adapter.basePath.replaceAll('\\', '/') !== 'C:/Users/dhtor/OneDrive/@Obsidian-dev/@Nexus-dev') throw Error('Not test vault');
     await new Promise(resolve => app.workspace.onLayoutReady(resolve));
     for (const type of ['just-simple-slides', 'markdown']) for (const leaf of app.workspace.getLeavesOfType(type)) {
       if (leaf.view.file) await leaf.view.save(); await leaf.setViewState({ type: 'empty', state: {} });
@@ -118,7 +118,7 @@ try {
   await popup.getByRole('button', { name: 'Toggle slide sorter' }).click();
   check('returning to the editor retains the correct floating document root and notes', await page.evaluate(() => jssHeadingLeaf.view.editor.root === jssHeadingLeaf.view.contentEl.ownerDocument) && await popup.locator('.jss-editor').isVisible());
   await page.evaluate(async () => { await jssHeadingLeaf.view.save(); });
-  check('the actual saved file matches the normalized buffer exactly', await readFile(`qa/vault/${note}`, 'utf8') === expected);
+  check('the actual saved file matches the normalized buffer exactly', await readFile(`../../@Nexus-dev/${note}`, 'utf8') === expected);
   check('no heading normalization runtime errors', errors.length === 0);
   await writeFile('qa/headings-results.json', JSON.stringify({ pass: true, checks, errors }, null, 2));
 } catch (error) {
