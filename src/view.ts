@@ -220,6 +220,18 @@ export class SlidesView extends TextFileView {
     this.button(actions, PLUGIN_ICON, 'Present from this slide (F5)', () => { void this.present(); }, 'Present', 'mod-cta');
     if (Platform.isDesktopApp) this.button(actions, 'printer', 'Export slides to PDF', () => { void this.exportPdf(); }, 'Export');
     const workspace = this.workspace = this.root.createDiv({ cls: 'jss-workspace' });
+    // Right-click on any free spot switches between the slide editor and the slide sorter.
+    // Thumbnails and section headers keep their own menus; text fields keep the native one.
+    this.registerDomEvent(this.root, 'contextmenu', event => {
+      const target = event.target as HTMLElement;
+      if (event.defaultPrevented || this.player || !this.isFileLoaded()) return;
+      if (target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cm-editor, a, audio, video, iframe')) return;
+      event.preventDefault();
+      const toSorter = !this.sorter;
+      new Menu().setUseNativeMenu(false)
+        .addItem(item => item.setTitle(toSorter ? 'Slide sorter' : 'Slide editor').setIcon(toSorter ? 'layout-grid' : 'panels-top-left').onClick(() => this.setSorter(toSorter)))
+        .showAtMouseEvent(event);
+    });
     const sidebar = this.sidebar = workspace.createDiv({ cls: 'jss-sidebar' });
     const railHeader = this.railHeader = sidebar.createDiv({ cls: 'jss-rail-header' });
     railHeader.createSpan({ text: 'Slides' });

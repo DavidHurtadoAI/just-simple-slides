@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+**Right-click to switch views.** Right-click any free spot of the slide view to switch between Slide editor and Slide sorter. Thumbnails and section headers keep their own menus.
+
+**Clearer Normalize headings.** The dialog now explains step by step what changes: the presentation title, slide titles, subtitles and other headings, and what stays the same.
+
 ## 0.5.0
 
 **Hide slides.** Right-click a slide and choose **Hide slide** (or use the eye button under the slides) to keep it in the note but skip it while presenting and in the PDF. Hidden slides look dimmed in the editor, with a crossed-out eye. Also as a command and `obsidian just-simple-slides:hide`.
