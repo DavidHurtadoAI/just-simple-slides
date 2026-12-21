@@ -57,6 +57,19 @@
 .jss-stage { position: relative; flex: 1; min-height: 0; margin: 16px 22px; overflow: hidden; }
 .jss-stage-header .jss-density { margin-left: auto; }
 .jss-stage [data-jss-heading-role] { cursor: text; }
+.jss-stage.jss-editing-body > .jss-viewport { visibility: hidden; }
+.jss-inline-editor {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  box-sizing: border-box; overflow: hidden; background: var(--background-primary);
+  border: 1px solid var(--interactive-accent); border-radius: var(--radius-s);
+  --file-line-width: 100%; --file-margins: 20px 28px;
+}
+.jss-inline-editor .jss-native-editor, .jss-inline-editor .markdown-source-view.mod-cm6,
+.jss-inline-editor .cm-editor { height: 100%; }
+.jss-inline-editor .cm-editor .cm-scroller { overflow: auto; padding: 20px 28px; font-family: var(--font-text); }
+.jss-inline-editor .cm-sizer { min-width: 0; width: 100%; }
+.jss-inline-editor .cm-content { padding-bottom: 24px; }
+.jss-inline-editor .cm-focused { outline: none; }
 .jss-heading-editor { position: absolute; z-index: 3; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.22); }
 .jss-heading-card { box-sizing: border-box; width: min(640px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 14px; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-l); background: var(--background-primary); box-shadow: var(--shadow-l); }
 .jss-heading-field { display: flex; flex-direction: column; gap: 8px; }

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0
+
+**Edit one slide in place.** Double-click the slide background, text or an image to open Obsidian’s native editor inside the slide. Change the text, move an image or reorder a list. Press **Esc**, click outside or select another thumbnail to return to the preview. Your changes save as you type.
+
+![Double-click to edit a slide, rewrite its subtitle, move the diagram above the list and press Esc to see the new layout.](https://raw.githubusercontent.com/DavidHurtadoAI/just-simple-slides/0.7.0/assets/edit-slide.gif)
+
+- **Private notes stay below.** Even Select All in the slide editor leaves every `[!slide]` callout and the other slides untouched.
+- **Quick heading edits still work.** Double-click a title or subtitle to edit that heading on its own.
+- **Undo works at two levels.** Use Ctrl/Cmd+Z while typing to undo the last change. After you leave the editor, one undo restores the entire slide as it was when you opened it.
+
+The embedded editor uses an internal Obsidian component, tested on desktop in Obsidian 1.16.1. A basic Markdown editor takes over if that component is unavailable. Use **Edit source** to change slide separators or private callout structure.
+
 ## 0.6.0
 
 **Text and images in your order.** A slide shows its text and images in the order of the note, so an image written first appears on the left. Two or three items sit in one row, four in a 2 × 2 grid, and more in three columns.

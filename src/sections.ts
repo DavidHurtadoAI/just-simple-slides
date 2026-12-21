@@ -60,6 +60,12 @@ function hiddenAt(markdown: string): { at: number; marker: RegExpMatchArray | nu
 
 export function readHidden(markdown: string): boolean { return !!hiddenAt(markdown).marker; }
 
+/** Leave leading whitespace and the section / hidden flags outside the inline editor. */
+export function slideBodyStart(markdown: string): number {
+  const { at, marker } = hiddenAt(markdown);
+  return at + (marker?.[0].length ?? 0);
+}
+
 export function setHidden(markdown: string, hidden: boolean, eol = '\n'): string {
   const { at, marker } = hiddenAt(markdown);
   if (!!marker === hidden) return markdown;
