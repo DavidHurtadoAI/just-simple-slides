@@ -8,6 +8,7 @@ import { addSlide, deckSections, proposeSectionName, DeckHistory, deleteSlide, m
 import { SectionModal } from './section-modal';
 import { setHidden } from './sections';
 import { SlideSurface } from './surface';
+import { InlineEditor } from './inline-editor';
 import { appendSlideNotes, readSlideAreas, updateSlideArea } from './details';
 import { clampSize, DEFAULT_LAYOUT, sidebarBounds, sourceBounds } from './layout';
 import { PLUGIN_ICON } from './icon';
@@ -93,6 +94,8 @@ export class SlidesView extends TextFileView {
   private loadVersion = 0;
   private bufferSave: Promise<void> = Promise.resolve();
   private headingDraft: HeadingDraft | null = null;
+  private inline: InlineEditor | null = null;
+  private stageLabel!: HTMLElement;
 
   constructor(leaf: WorkspaceLeaf, private plugin: JustSimpleSlides) {
     super(leaf);
@@ -102,15 +105,19 @@ export class SlidesView extends TextFileView {
     this.navigation = true;
     this.scope = new Scope(this.app.scope);
     this.scope.register(['Mod'], 's', event => { if (this.headingDraft?.form.contains(event.target as Node)) this.applyHeadingDraft(); else void this.save(); return false; });
-    this.scope.register(['Mod'], 'z', event => { if (this.headingDraft?.form.contains(event.target as Node)) return true; this.undo(false); return false; });
-    this.scope.register(['Mod', 'Shift'], 'z', event => { if (this.headingDraft?.form.contains(event.target as Node)) return true; this.undo(true); return false; });
-    this.scope.register(['Mod'], 'y', event => { if (this.headingDraft?.form.contains(event.target as Node)) return true; this.undo(true); return false; });
+    this.scope.register(['Mod'], 'z', event => { if (this.localUndo(event)) return true; this.undo(false); return false; });
+    this.scope.register(['Mod', 'Shift'], 'z', event => { if (this.localUndo(event)) return true; this.undo(true); return false; });
+    this.scope.register(['Mod'], 'y', event => { if (this.localUndo(event)) return true; this.undo(true); return false; });
     this.scope.register([], 'F5', event => { if (!this.headingDraft?.form.contains(event.target as Node)) void this.present(); return false; });
   }
   getViewType(): string { return VIEW_TYPE; }
   getDisplayText(): string { return this.file?.basename ?? 'Just Simple Slides'; }
   getIcon(): string { return PLUGIN_ICON; }
   getViewData(): string { return this.source ?? ''; }
+
+  private localUndo(event: KeyboardEvent): boolean {
+    return !!(this.headingDraft?.form.contains(event.target as Node) || this.inline?.contains(event.target));
+  }
 
   isFileLoaded(file = this.file): boolean {
     return !!file && this.loadedFile === file && !this.unloading && !this.closed;
@@ -180,6 +187,7 @@ export class SlidesView extends TextFileView {
       if (writer !== this && writer.getViewData().replace(/\r\n|\r/g, '\n') !== data.replace(/\r\n|\r/g, '\n')) return;
     }
     if (clear || data !== this.source) {
+      this.closeInline(false);
       this.history = new DeckHistory();
       this.source = data;
       this.deck = parseDeck(data);
@@ -191,6 +199,7 @@ export class SlidesView extends TextFileView {
     }
   }
   clear(): void {
+    this.closeInline(false);
     this.closeHeadingDraft(false);
     this.loadedFile = null;
     this.loadVersion++;
@@ -344,7 +353,7 @@ export class SlidesView extends TextFileView {
     this.verticalDivider = this.createDivider(workspace, 'vertical');
     const main = this.main = workspace.createDiv({ cls: 'jss-main' });
     const stageHeader = main.createDiv({ cls: 'jss-stage-header' });
-    stageHeader.createSpan({ text: 'Slide preview' });
+    this.stageLabel = stageHeader.createSpan({ text: 'Slide preview' });
     this.density = stageHeader.createSpan({ cls: 'jss-density', attr: { role: 'status' } });
     const revealButton = this.revealButton = this.button(stageHeader, 'list-ordered', 'Reveal steps', () => this.revealMenu(revealButton), 'Reveal steps');
     revealButton.setAttribute('aria-haspopup', 'menu');
@@ -354,15 +363,18 @@ export class SlidesView extends TextFileView {
     headingButton.setAttribute('aria-haspopup', 'menu');
     this.stage = main.createDiv({ cls: 'jss-stage', attr: { tabindex: '0', role: 'region', 'aria-label': 'Slide preview' } });
     this.registerDomEvent(this.stage, 'pointerdown', event => {
+      if (this.inline?.contains(event.target)) return;
       const target = event.target as HTMLElement;
       if (!target.closest('a, button, input, textarea, select, audio, video, iframe, [contenteditable]:not([contenteditable="false"])')) this.focusPreview();
     });
     this.surface = this.addChild(new SlideSurface(this.app, this.stage, 'Current slide preview'));
     this.registerDomEvent(this.stage, 'dblclick', event => {
       const target = event.target as HTMLElement;
-      if (target.closest('a, input, button, textarea')) return;
+      if (this.inline || this.headingDraft || !target.closest('.jss-slide') || target.closest('a, input, button, textarea, select, audio, video, iframe')) return;
       const role = target.closest<HTMLElement>('[data-jss-heading-role]')?.dataset.jssHeadingRole;
-      if (role === 'title' || role === 'subtitle') { event.preventDefault(); this.editHeading(role); }
+      event.preventDefault();
+      if (role === 'title' || role === 'subtitle') this.editHeading(role);
+      else if (!target.closest('.jss-title, .jss-subtitle')) this.editSlide();
     });
     this.horizontalDivider = this.createDivider(main, 'horizontal');
     const source = this.sourcePanel = main.createDiv({ cls: 'jss-source' });
@@ -384,7 +396,7 @@ export class SlidesView extends TextFileView {
     this.emptyAreas.createSpan({ text: 'No slide areas' });
     this.emptyAreas.createSpan({ text: 'Keep presenter notes here, outside the slide.' });
     this.button(this.emptyAreas, 'plus', 'Create slide notes', () => this.createSlideNotes(), 'Create slide notes');
-    this.registerDomEvent(this.sourceHost, 'focusin', () => this.history.breakGroup());
+    this.registerDomEvent(this.sourceHost, 'focusin', () => { this.closeInline(false); this.history.breakGroup(); });
     this.editor = new EditorView({ parent: this.sourceHost, state: this.makeEditorState('') });
     this.panelObserver = new ResizeObserver(() => this.applyPanelSizes());
     this.panelObserver.observe(workspace);
@@ -398,6 +410,14 @@ export class SlidesView extends TextFileView {
     }));
     this.registerDomEvent(this.root, 'keydown', event => {
       if (this.headingDraft?.form.contains(event.target as Node)) return;
+      if (this.inline?.contains(event.target) && event.key !== 'F5') {
+        if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.closeInline(true);
+        }
+        return;
+      }
       const direction = ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 0;
       if (direction && !this.sorter && !this.player && !event.defaultPrevented && !event.isComposing
         && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
@@ -455,6 +475,7 @@ export class SlidesView extends TextFileView {
 
   private setSorter(enabled: boolean): void {
     if (this.sorter === enabled) return;
+    this.closeInline(false);
     this.closeHeadingDraft(false);
     this.clearDrag();
     this.history.breakGroup();
@@ -552,6 +573,38 @@ export class SlidesView extends TextFileView {
     }
     const rect = button.getBoundingClientRect();
     menu.showAtPosition({ x: rect.left, y: rect.bottom }, button.ownerDocument);
+  }
+
+  private editSlide(): void {
+    if (!this.isFileLoaded() || !this.file || this.sorter || this.player || this.inline
+      || this.surface.viewport.querySelector('.jss-preparing')) return;
+    this.history.breakGroup();
+    const editor = this.inline = this.addChild(new InlineEditor(this.snapshot()));
+    this.stageLabel.setText('Edit slide · ');
+    this.stageLabel.createEl('kbd', { text: 'Esc' });
+    this.stageLabel.appendText(' to finish');
+    editor.open(this.app, this.file, this.stage, this.deck, (source, deck) => {
+      if (this.inline !== editor || !this.isFileLoaded()) return;
+      this.source = source;
+      this.deck = deck;
+      this.commitChange();
+      this.scheduleRefresh();
+    }, focus => { if (this.inline === editor) this.closeInline(focus); });
+  }
+
+  private closeInline(focus: boolean): void {
+    const editor = this.inline;
+    if (!editor) return;
+    this.inline = null;
+    this.removeChild(editor);
+    this.stageLabel.setText('Slide preview');
+    if (this.closed) return;
+    // Inside the editor CodeMirror owns undo. In the deck one undo restores the session.
+    if (editor.before.source !== this.source) {
+      this.history.record(editor.before);
+      this.refresh(false);
+    }
+    if (focus) this.focusPreview();
   }
 
   private editHeading(role: HeadingRole): void {
@@ -725,6 +778,7 @@ export class SlidesView extends TextFileView {
 
   private fitViewports(): void {
     this.surface?.fitViewport();
+    this.inline?.fit();
     for (const thumb of this.thumbnails) thumb.surface?.fitViewport();
   }
 
@@ -817,6 +871,7 @@ export class SlidesView extends TextFileView {
 
   private undo(redo: boolean): void {
     if (!this.isFileLoaded()) return;
+    this.closeInline(false);
     const next = redo ? this.history.redo(this.snapshot()) : this.history.undo(this.snapshot());
     if (!next) return;
     this.closeHeadingDraft(false);
@@ -987,6 +1042,7 @@ export class SlidesView extends TextFileView {
   select(index: number): void {
     const next = Math.max(0, Math.min(index, this.deck.slides.length - 1));
     if (next === this.index) return;
+    this.closeInline(false);
     this.closeHeadingDraft(false);
     this.history.breakGroup();
     this.index = next;
@@ -1048,6 +1104,7 @@ export class SlidesView extends TextFileView {
     };
     if (!can[action]) return false;
     if (checking) return true;
+    this.closeInline(false);
     switch (action) {
       case 'add': case 'duplicate': case 'delete': case 'up': case 'down': this.perform(action); break;
       case 'next': this.select(index + 1); break;
@@ -1318,6 +1375,7 @@ export class SlidesView extends TextFileView {
   }
 
   async present(): Promise<void> {
+    this.closeInline(false);
     this.closeHeadingDraft(false);
     if (this.player || !this.file) return;
     await this.save();
@@ -1391,6 +1449,7 @@ export class SlidesView extends TextFileView {
   }
   async onClose(): Promise<void> {
     this.closed = true;
+    this.closeInline(false);
     this.pdfExport?.abort();
     this.closeHeadingDraft(false);
     this.clearDrag();

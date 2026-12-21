@@ -2,7 +2,13 @@
 
 **A minimalist visual editor for Markdown presentations in Obsidian.**
 
-Your slides inherit the look of [your Obsidian theme](#your-obsidian-theme): its colors, fonts, and background.
+**New in 0.7.0 · [Edit one slide in place](#edit-one-slide-in-place)**
+
+Double-click a slide to edit it in Obsidian. Press **Esc** to see how it looks. Your private notes stay below the slide.
+
+![Double-click a slide, change its subtitle, move the diagram above the list and press Esc. The diagram now appears on the left.](assets/edit-slide.gif)
+
+Your slides inherit the colors, fonts and background of [your Obsidian theme](#light-or-dark-your-theme-decides).
 
 Markdown Slides can put a note on a screen. That alone is not enough to build a serious presentation.
 
@@ -10,11 +16,9 @@ PowerPoint is the best tool for slide design. But for developing the content (wr
 
 Markdown is the perfect format for content: plain text, easy to edit, easy to reuse, and yours to keep. What was missing was a visual editor for working with that content as a presentation.
 
-**Just Simple Slides fills that gap.** See the slides, reorder the story, and keep private notes below the preview. Make small title/subtitle changes directly in the slide editor; edit the full content in Obsidian's native Markdown editor, which stays open in its own tab. Both views share the same ordinary Markdown file. The layout is automatic: [you take care of the story](#you-take-care-of-the-story-the-plugin-takes-care-of-the-layout).
+**Just Simple Slides fills that gap.** See the slides, reorder the story, and keep private notes below the preview. Double-click a slide to edit it in place. The full Markdown note stays open in its own tab. Both views share the same ordinary Markdown file. The layout is automatic: [you take care of the story](#you-take-care-of-the-story-the-plugin-takes-care-of-the-layout).
 
 [Download the latest release](https://github.com/DavidHurtadoAI/just-simple-slides/releases/latest) · [Installation](#installation) · [Light or dark](#light-or-dark-your-theme-decides) · [Reveal steps](#reveal-one-idea-at-a-time) · [Zoom](#zoom-in-on-an-image-or-diagram) · [Sections](#sections) · [Slide sorter](#see-the-whole-presentation) · [Edit titles](#edit-titles-and-subtitles) · [Markdown format](#markdown-format) · [Mermaid diagrams](#mermaid-diagrams)
-
-![The slide editor: sections and thumbnails on the left, the slide preview with numbered reveal steps, and private notes below](assets/editor-light.png)
 
 ## You take care of the story. The plugin takes care of the layout.
 
@@ -85,13 +89,15 @@ Only the blocks you choose zoom, so a click anywhere else still means "next". A 
 
 1. Open a Markdown note.
 2. Run **Just Simple Slides: Edit as slides**, click the presentation ribbon icon, or right-click the note and choose **Edit as slides**. The first invocation opens a slide tab, keeping your Markdown editor, selection, and undo history in place. Further invocations for that file focus the existing slide tab, including in another window or after restoring the workspace. **Start presentation** reuses it too.
-3. Pick a thumbnail on the left. Click **Edit source** to focus the existing Markdown editor at that slide, including in another Obsidian window. If the note was closed, a new Markdown tab opens. Select a private `[!slide]` area below the preview to edit its notes. You can also move or split the tabs using Obsidian's normal window controls.
+3. Pick a thumbnail on the left. Double-click the slide to [edit it in place](#edit-one-slide-in-place). Select a private `[!slide]` area below the preview to edit its notes. **Edit source** opens the full Markdown note at the selected slide, reusing its tab even in another Obsidian window.
 4. Click **Present**, press **F5**, or run **Just Simple Slides: Start presentation**.
 5. Press **Esc** to return to the same slide. Close the Just Simple Slides tab with its native **×** or **Ctrl/Cmd+W** when finished; your Markdown tab stays open.
 
 Use **Just Simple Slides: Create presentation** for a new file. New, duplicate, move up/down, and delete controls are beside the thumbnail rail. **Ctrl/Cmd+Z** undoes edits and slide operations, including after selecting another slide; **Ctrl/Cmd+Shift+Z** or **Ctrl+Y** redoes them.
 
-In the normal slide editor, **Right / Down** selects the next slide and **Left / Up** selects the previous one. The preview receives keyboard focus when you open the slide view or return from the sorter. While editing notes, arrows move the text cursor as usual; click the slide preview to resume slide navigation. Area selectors and panel dividers keep their own arrow-key controls.
+![The slide editor with sections and thumbnails on the left, numbered reveal steps in the preview and private notes below](assets/editor-light.png)
+
+In the normal slide editor, **Right / Down** selects the next slide and **Left / Up** selects the previous one. The preview receives keyboard focus when you open the slide view or return from the sorter. While editing a slide or its notes, arrows move the text cursor. Area selectors and panel dividers keep their own arrow-key controls.
 
 Right-click a thumbnail, here or in Slide sorter, for the same actions as the bottom toolbar: add a slide after it, duplicate, start or rename a section, move up or down, and delete.
 
@@ -137,6 +143,14 @@ As in PowerPoint, once a presentation has sections, every slide belongs to one. 
 Other Markdown tools ignore the comment, so the note still reads normally.
 
 <img src="assets/section-menu.png" width="420" alt="Section header menu with rename, move up, move down and remove">
+
+## Edit one slide in place
+
+In **Slide editor**, double-click the slide background, text or an image. Obsidian's editor replaces the preview and shows just this slide, including its headings. Private `[!slide]` callouts stay in the lower panel. Double-clicking a title or subtitle directly still opens the quick heading dialog.
+
+Changes save as you type. Click outside the slide, select a thumbnail or press **Esc** to return to the preview and keep your changes. **Ctrl/Cmd+Z** undoes typing while editing. After leaving the editor, one undo restores the whole session. Use **Edit source** to change slide separators or private callout structure.
+
+The embedded editor uses an internal Obsidian component. On versions where it cannot start, the slide opens in a basic Markdown editor.
 
 ## Edit titles and subtitles
 

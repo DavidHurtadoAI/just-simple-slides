@@ -18,7 +18,7 @@ export interface Slide {
 export interface Deck { slides: Slide[]; eol: string; prefixEnd: number; presentation?: PresentationTitle }
 
 /** Offsets always refer to the original string, including its original newlines. */
-export function parseDeck(source: string): Deck {
+export function parseDeck(source: string, previous?: Deck): Deck {
   const lines = [...source.matchAll(/[^\r\n]*(?:\r\n|\n|\r|$)/g)].filter(m => m[0].length);
   const eol = source.match(/\r\n|\n|\r/)?.[0] ?? '\n';
   let prefixEnd = source.startsWith('\uFEFF') ? 1 : 0;
@@ -41,16 +41,19 @@ export function parseDeck(source: string): Deck {
     const line = match[0].replace(/[\r\n]+$/, '');
     if (protectedRanges.some(range => offset - prefixEnd >= range.from && offset - prefixEnd < range.to)) continue;
     if (/^ {0,3}---[ \t]*$/.test(line)) {
-      slides.push(makeSlide(source, start, offset, slides.length));
+      slides.push(makeSlide(source, start, offset, slides.length, previous?.slides[slides.length]));
       start = offset + match[0].length;
     }
   }
-  slides.push(makeSlide(source, start, source.length, slides.length));
+  slides.push(makeSlide(source, start, source.length, slides.length, previous?.slides[slides.length]));
   return { slides, eol, prefixEnd, presentation };
 }
 
-function makeSlide(source: string, start: number, end: number, index: number): Slide {
+function makeSlide(source: string, start: number, end: number, index: number, previous?: Slide): Slide {
   const markdown = source.slice(start, end);
+  // While typing, recheck all separators but only parse headings and notes on
+  // slides whose text changed. Private area offsets are relative to the slide.
+  if (previous?.markdown === markdown) return previous.start === start ? previous : { ...previous, start, end };
   const title = headingValue(markdown, 'title');
   const section = readSection(markdown);
   return { start, end, markdown, title: title || `Slide ${index + 1}`, areas: readSlideAreas(markdown),
